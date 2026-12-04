@@ -9,11 +9,19 @@ from rest_framework.response import Response
 import hashlib
 from django.core.cache import cache
 from django.utils import timezone
+from .cache_utils import (
+    VOCAB_CACHE_TIMEOUT,
+    bump_vocab_cache_version,
+    get_vocab_cache_key,
+)
 from .models import Root, VocabularyWord, WordRoot
 from .review_utils import build_review_with_history
 from .serializers import (
     RootSerializer,
     VocabularyWordSerializer,
+    serialize_root_simple,
+    serialize_roots_list,
+    serialize_words_list,
 )
 
 User = get_user_model()
@@ -37,7 +45,7 @@ def get_daily_guest_deck(count=15, date_str=None):
     else:
         date_str = str(date_str).strip()[:10]
 
-    cache_key = f"kiwi_daily_guest_deck_{date_str}_{count}"
+    cache_key = get_vocab_cache_key('daily_guest_deck', include_unpublished=False, suffix=f"{date_str}_{count}")
     cached_deck = cache.get(cache_key)
     if cached_deck:
         return cached_deck
@@ -165,15 +173,44 @@ class RootViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         instance = serializer.save()
-        today_str = timezone.now().strftime('%Y-%m-%d')
-        cache.delete(f"kiwi_daily_guest_deck_{today_str}_15")
+        bump_vocab_cache_version()
         return instance
 
     def perform_update(self, serializer):
         instance = serializer.save()
-        today_str = timezone.now().strftime('%Y-%m-%d')
-        cache.delete(f"kiwi_daily_guest_deck_{today_str}_15")
+        bump_vocab_cache_version()
         return instance
+
+    def perform_destroy(self, instance):
+        instance.delete()
+        bump_vocab_cache_version()
+
+    def _has_active_filters(self, request):
+        cluster = request.query_params.get('cluster') or request.query_params.get('thematic_cluster')
+        tier = request.query_params.get('tier') or request.query_params.get('sat_tier')
+        language = request.query_params.get('language')
+        search = request.query_params.get('search')
+        return any([
+            cluster and cluster.upper() != 'ALL',
+            tier and tier.upper() != 'ALL',
+            language and language.upper() != 'ALL',
+            bool(search and search.strip()),
+        ])
+
+    def list(self, request, *args, **kwargs):
+        include_unpub = _should_include_unpublished(request)
+        use_cache = not self._has_active_filters(request)
+        if use_cache:
+            cache_key = get_vocab_cache_key('roots', include_unpublished=include_unpub)
+            cached = cache.get(cache_key)
+            if cached is not None:
+                return Response(cached)
+
+        roots = list(self.filter_queryset(self.get_queryset()))
+        data = serialize_roots_list(roots)
+        if use_cache:
+            cache.set(cache_key, data, timeout=VOCAB_CACHE_TIMEOUT)
+        return Response(data)
 
     def get_queryset(self):
         include_unpub = _should_include_unpublished(self.request)
@@ -277,9 +314,17 @@ class VocabularyWordViewSet(viewsets.ModelViewSet):
             )
 
         instance = serializer.save(**save_kwargs)
-        today_str = timezone.now().strftime('%Y-%m-%d')
-        cache.delete(f"kiwi_daily_guest_deck_{today_str}_15")
+        bump_vocab_cache_version()
         return instance
+
+    def perform_create(self, serializer):
+        instance = serializer.save()
+        bump_vocab_cache_version()
+        return instance
+
+    def perform_destroy(self, instance):
+        instance.delete()
+        bump_vocab_cache_version()
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -337,7 +382,37 @@ class VocabularyWordViewSet(viewsets.ModelViewSet):
 
         return queryset
 
+    def _has_active_filters(self, request):
+        root_id = request.query_params.get('root')
+        language = request.query_params.get('language')
+        cluster = request.query_params.get('cluster') or request.query_params.get('thematic_cluster')
+        tier = request.query_params.get('tier') or request.query_params.get('sat_tier')
+        prefix = request.query_params.get('prefix')
+        suffix = request.query_params.get('suffix')
+        search = request.query_params.get('search')
+        connotation = request.query_params.get('connotation')
+        limit = request.query_params.get('limit')
+        return any([
+            bool(root_id),
+            language and language.upper() != 'ALL',
+            cluster and cluster.upper() != 'ALL',
+            tier and tier.upper() != 'ALL',
+            bool(prefix),
+            bool(suffix),
+            bool(search and search.strip()),
+            bool(connotation),
+            limit is not None,
+        ])
+
     def list(self, request, *args, **kwargs):
+        include_unpub = _should_include_unpublished(request)
+        use_cache = not self._has_active_filters(request)
+        if use_cache:
+            cache_key = get_vocab_cache_key('words', include_unpublished=include_unpub)
+            cached = cache.get(cache_key)
+            if cached is not None:
+                return Response(cached)
+
         queryset = self.filter_queryset(self.get_queryset())
         limit = request.query_params.get('limit')
         offset = request.query_params.get('offset', 0)
@@ -350,8 +425,10 @@ class VocabularyWordViewSet(viewsets.ModelViewSet):
             except ValueError:
                 pass
 
-        serializer = self.get_serializer(queryset, many=True)
-        return Response(serializer.data)
+        data = serialize_words_list(list(queryset), include_root_details=True)
+        if use_cache:
+            cache.set(cache_key, data, timeout=VOCAB_CACHE_TIMEOUT)
+        return Response(data)
 
     @action(detail=False, methods=['get'])
     def session(self, request):
@@ -369,8 +446,35 @@ class VocabularyWordViewSet(viewsets.ModelViewSet):
             user = request.user if (request.user and request.user.is_authenticated) else None
             deck = get_vocab_session_deck(self.get_queryset(), user=user, count=count)
 
-        serializer = self.get_serializer(deck, many=True)
-        return Response(serializer.data)
+        return Response(serialize_words_list(deck, include_root_details=True))
+
+
+class VocabCatalogView(APIView):
+    """
+    Normalized vocabulary catalog endpoint: /api/vocab/catalog/
+    Returns flat `roots` and `words` lists referencing roots by ID without
+    duplicating nested root_details or root.words payloads, cached in memory
+    and invalidated automatically on lexicon edits.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        include_unpub = _should_include_unpublished(request)
+        cache_key = get_vocab_cache_key('catalog', include_unpublished=include_unpub)
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return Response(cached)
+
+        roots = list(Root.objects.all())
+        words_qs = VocabularyWord.objects.all() if include_unpub else VocabularyWord.objects.filter(is_published=True)
+        words = list(words_qs.prefetch_related('word_roots'))
+
+        payload = {
+            'roots': [serialize_root_simple(r) for r in roots],
+            'words': serialize_words_list(words, include_root_details=False),
+        }
+        cache.set(cache_key, payload, timeout=VOCAB_CACHE_TIMEOUT)
+        return Response(payload)
 
 
 class VocabSessionView(APIView):
@@ -395,8 +499,7 @@ class VocabSessionView(APIView):
         # If guest daily challenge requested, return the daily deterministic sequence
         if is_daily:
             deck = get_daily_guest_deck(count=count, date_str=date_str)
-            serializer = VocabularyWordSerializer(deck, many=True)
-            return Response(serializer.data)
+            return Response(serialize_words_list(deck, include_root_details=True))
 
         # Otherwise, prepare filtered queryset (published words only)
         qs = (
@@ -427,8 +530,7 @@ class VocabSessionView(APIView):
         else:
             deck = get_vocab_session_deck(qs, user=user, count=count)
 
-        serializer = VocabularyWordSerializer(deck, many=True)
-        return Response(serializer.data)
+        return Response(serialize_words_list(deck, include_root_details=True))
 
 
 def build_root_mastery_stats(vocab_logs):

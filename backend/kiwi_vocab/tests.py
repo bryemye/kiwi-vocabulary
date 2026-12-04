@@ -1,3 +1,4 @@
+import gzip
 import json
 import os
 import tempfile
@@ -648,3 +649,77 @@ class KiwiVocabTests(TestCase):
         self.assertEqual(res_custom.status_code, status.HTTP_200_OK)
         self.assertIsNone(res_custom.data['prefix_root'])
         self.assertIsNone(res_custom.data['suffix_root'])
+
+    def test_vocab_catalog_normalized_payload_and_cache_invalidation(self):
+        metr_root = Root.objects.create(
+            morpheme='metr / meter',
+            language='Greek',
+            core_meaning='measure',
+        )
+        self.word1.set_ordered_roots([self.root, metr_root])
+        self.word2.is_published = False
+        self.word2.save()
+
+        # Public catalog returns only published words and omits redundant nested *_details / root.words
+        res_public = self.client.get('/api/vocab/catalog/')
+        self.assertEqual(res_public.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res_public.data['roots']), 2)
+        self.assertNotIn('words', res_public.data['roots'][0])
+        self.assertEqual([w['word'] for w in res_public.data['words']], ['anachronism'])
+
+        w_data = res_public.data['words'][0]
+        self.assertEqual(w_data['roots'], [self.root.id, metr_root.id])
+        self.assertNotIn('root_details', w_data)
+        self.assertNotIn('roots_details', w_data)
+        self.assertNotIn('prefix_root_details', w_data)
+        self.assertNotIn('suffix_root_details', w_data)
+
+        # Even if a student passes include_unpublished=1, unpublished words remain hidden
+        res_student_bypass = self.client.get('/api/vocab/catalog/?include_unpublished=1')
+        self.assertEqual([w['word'] for w in res_student_bypass.data['words']], ['anachronism'])
+
+        # Staff with include_unpublished=1 sees all words
+        staff_user = User.objects.create_user(username='catalog_staff', password='pw', is_staff=True)
+        self.client.force_authenticate(user=staff_user)
+        res_staff = self.client.get('/api/vocab/catalog/?include_unpublished=1')
+        self.assertEqual(sorted(w['word'] for w in res_staff.data['words']), ['anachronism', 'chronic'])
+
+        # Warm roots & words caches, then mutate via API and confirm caches invalidate cleanly
+        res_roots_before = self.client.get('/api/vocab/roots/')
+        res_words_before = self.client.get('/api/vocab/words/')
+        self.assertEqual([w['word'] for w in res_words_before.data], ['anachronism'])
+        self.assertEqual(len(res_roots_before.data[0]['words']), 1)
+
+        # Republish word2 via PATCH -> catalog, roots, and words caches all reflect the change
+        res_patch = self.client.patch(
+            f'/api/vocab/words/{self.word2.id}/',
+            {'is_published': True, 'definition': 'Updated chronic definition.'},
+            format='json',
+        )
+        self.assertEqual(res_patch.status_code, status.HTTP_200_OK)
+
+        self.client.force_authenticate(user=None)
+        res_catalog_after = self.client.get('/api/vocab/catalog/')
+        self.assertEqual(sorted(w['word'] for w in res_catalog_after.data['words']), ['anachronism', 'chronic'])
+        words_by_id = {w['id']: w for w in res_catalog_after.data['words']}
+        self.assertEqual(words_by_id[self.word2.id]['definition'], 'Updated chronic definition.')
+
+        res_words_after = self.client.get('/api/vocab/words/')
+        self.assertEqual(sorted(w['word'] for w in res_words_after.data), ['anachronism', 'chronic'])
+
+        res_roots_after = self.client.get('/api/vocab/roots/')
+        roots_by_id = {r['id']: r for r in res_roots_after.data}
+        self.assertEqual(sorted(w['word'] for w in roots_by_id[self.root.id]['words']), ['anachronism', 'chronic'])
+
+    def test_vocab_catalog_gzip_compression(self):
+        res_plain = self.client.get('/api/vocab/catalog/')
+        self.assertEqual(res_plain.status_code, status.HTTP_200_OK)
+        self.assertIsNone(res_plain.headers.get('Content-Encoding'))
+
+        res_gzip = self.client.get('/api/vocab/catalog/', HTTP_ACCEPT_ENCODING='gzip, deflate')
+        self.assertEqual(res_gzip.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_gzip.headers.get('Content-Encoding'), 'gzip')
+        self.assertIn('Accept-Encoding', res_gzip.headers.get('Vary', ''))
+
+        decompressed = json.loads(gzip.decompress(res_gzip.content).decode('utf-8'))
+        self.assertEqual(decompressed, res_plain.json())

@@ -21,7 +21,7 @@ import {
   Clock
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { fetchRoots, fetchVocabStats, logStudyAttempt, updateVocabularyWord } from '../services/api';
+import { fetchVocabCatalog, fetchVocabStats, logStudyAttempt, updateVocabularyWord } from '../services/api';
 import { 
   saveWordReview, 
   getWordReview, 
@@ -1183,16 +1183,16 @@ export default function VocabGraphView({
         }
         setError(null);
 
-        const [rootsRes, statsRes] = await Promise.allSettled([
-          fetchRoots(isAdminMode ? { include_unpublished: 1 } : {}),
+        const [catalogRes, statsRes] = await Promise.allSettled([
+          fetchVocabCatalog(isAdminMode ? { include_unpublished: 1 } : {}),
           fetchVocabStats()
         ]);
 
-        if (rootsRes.status !== 'fulfilled') {
+        if (catalogRes.status !== 'fulfilled') {
           throw new Error('Failed to retrieve etymological roots data.');
         }
 
-        const rawRoots = rootsRes.value || [];
+        const rawRoots = catalogRes.value?.roots || [];
         const visibleRoots = isAdminMode
           ? rawRoots
           : rawRoots.map(r => ({

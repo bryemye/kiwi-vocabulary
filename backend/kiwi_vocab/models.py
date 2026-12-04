@@ -116,6 +116,19 @@ class VocabularyWord(models.Model):
             return [wr.root for wr in word_roots]
         return [self.root] if self.root_id else []
 
+    def get_ordered_root_ids(self):
+        """Return ordered Root primary keys for this word without forcing Root joins."""
+        prefetched = getattr(self, '_prefetched_objects_cache', {})
+        if 'word_roots' in prefetched:
+            word_roots = sorted(self.word_roots.all(), key=lambda wr: (wr.order, wr.id or 0))
+            if word_roots:
+                return [wr.root_id for wr in word_roots]
+        else:
+            root_ids = list(self.word_roots.order_by('order', 'id').values_list('root_id', flat=True))
+            if root_ids:
+                return root_ids
+        return [self.root_id] if self.root_id else []
+
     def set_ordered_roots(self, ordered_roots):
         """Sync ordered WordRoot entries and primary root FK."""
         deduped = []
@@ -134,6 +147,8 @@ class VocabularyWord(models.Model):
             WordRoot(word=self, root=r, order=idx)
             for idx, r in enumerate(deduped)
         ])
+        from .cache_utils import bump_vocab_cache_version
+        bump_vocab_cache_version()
 
     def __str__(self):
         return self.word

@@ -14,8 +14,7 @@ import AuthModal from './components/AuthModal';
 import AuthVerifyCard from './components/AuthVerifyCard';
 import {
   fetchDashboardStats,
-  fetchRoots,
-  fetchWords,
+  fetchVocabCatalog,
   fetchCurrentUser,
   logoutUser,
   fetchWordSession,
@@ -464,25 +463,30 @@ export default function App() {
     };
   }, []);
 
-  // Background non-blocking lazy loader for full dictionary (roots, words, telemetry stats)
+  // Background non-blocking lazy loader for full dictionary (single normalized catalog + telemetry stats)
   useEffect(() => {
     let isMounted = true;
     const timer = setTimeout(async () => {
       try {
         const staffQuery = user?.is_staff ? { include_unpublished: 1 } : {};
-        const [rootsData, wordsData, statsData] = await Promise.all([
-          fetchRoots(staffQuery).catch(err => { console.warn('Roots background sync note:', err); return []; }),
-          fetchWords(staffQuery).catch(err => { console.warn('Words background sync note:', err); return []; }),
+        const [catalogData, statsData] = await Promise.all([
+          fetchVocabCatalog(staffQuery).catch(err => {
+            console.warn('Vocab catalog background sync note:', err);
+            return { roots: [], words: [] };
+          }),
           fetchDashboardStats().catch(err => { console.warn('Dashboard stats sync note:', err); return null; }),
         ]);
 
         if (!isMounted) return;
 
-        if (wordsData && wordsData.length > 0) {
+        const wordsData = catalogData?.words || [];
+        const rootsData = catalogData?.roots || [];
+
+        if (wordsData.length > 0) {
           const wordsWithReviews = mergeReviewsIntoWords(wordsData);
           setWords(wordsWithReviews);
         }
-        if (rootsData && rootsData.length > 0) {
+        if (rootsData.length > 0) {
           const rootsWithReviews = mergeReviewsIntoRoots(rootsData);
           setRoots(rootsWithReviews);
         }

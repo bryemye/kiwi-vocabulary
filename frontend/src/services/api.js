@@ -20,6 +20,75 @@ export async function fetchWords(params = {}) {
   return res.json();
 }
 
+/**
+ * Hydrate a normalized `/api/vocab/catalog/` payload into linked `roots` (each with `.words`)
+ * and `words` (each with flat `root_details`, `roots_details`, `prefix_root_details`, `suffix_root_details`
+ * without circular object references).
+ */
+export function hydrateVocabCatalog(catalog) {
+  const rawRoots = Array.isArray(catalog?.roots) ? catalog.roots : [];
+  const rawWords = Array.isArray(catalog?.words) ? catalog.words : [];
+
+  const rootSummariesById = new Map();
+  const rootsById = new Map();
+  const roots = rawRoots.map((r) => {
+    const id = Number(r.id);
+    rootSummariesById.set(id, { ...r });
+    const hydratedRoot = { ...r, words: [] };
+    rootsById.set(id, hydratedRoot);
+    return hydratedRoot;
+  });
+
+  const words = rawWords.map((w) => {
+    const primaryRootId = w.root != null ? Number(w.root) : null;
+    const rootDetails = primaryRootId != null ? (rootSummariesById.get(primaryRootId) || null) : null;
+
+    const orderedRootIds = Array.isArray(w.roots) && w.roots.length > 0
+      ? w.roots.map(Number).filter((id) => !Number.isNaN(id) && id > 0)
+      : (primaryRootId != null ? [primaryRootId] : []);
+
+    const rootsDetails = orderedRootIds
+      .map((id) => rootSummariesById.get(id))
+      .filter(Boolean);
+
+    const prefixRootId = w.prefix_root != null ? Number(w.prefix_root) : null;
+    const suffixRootId = w.suffix_root != null ? Number(w.suffix_root) : null;
+
+    const hydratedWord = {
+      ...w,
+      root_details: rootDetails,
+      roots: orderedRootIds,
+      roots_details: rootsDetails,
+      prefix_root_details: prefixRootId != null ? (rootSummariesById.get(prefixRootId) || null) : null,
+      suffix_root_details: suffixRootId != null ? (rootSummariesById.get(suffixRootId) || null) : null,
+    };
+
+    const attachedRootIds = new Set();
+    orderedRootIds.forEach((id) => {
+      if (!attachedRootIds.has(id)) {
+        const targetRoot = rootsById.get(id);
+        if (targetRoot) {
+          attachedRootIds.add(id);
+          targetRoot.words.push(hydratedWord);
+        }
+      }
+    });
+
+    return hydratedWord;
+  });
+
+  return { roots, words };
+}
+
+export async function fetchVocabCatalog(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  const url = `${API_BASE}/vocab/catalog/${query ? `?${query}` : ''}`;
+  const res = await fetch(url, { credentials: 'include' });
+  if (!res.ok) throw new Error(`Failed to fetch vocabulary catalog (HTTP ${res.status})`);
+  const rawCatalog = await res.json();
+  return hydrateVocabCatalog(rawCatalog);
+}
+
 export async function fetchWordSession(params = {}) {
   const query = new URLSearchParams(params).toString();
   const url = `${API_BASE}/vocab/session/${query ? `?${query}` : ''}`;
