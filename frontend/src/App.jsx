@@ -318,6 +318,70 @@ export default function App() {
     });
   }, []);
 
+  // Reactive handler when staff edits an existing Root inline from Edit Lexicon
+  const handleUpdateRoot = useCallback((updatedRoot) => {
+    if (!updatedRoot || !updatedRoot.id) return;
+    const targetId = Number(updatedRoot.id);
+    const rootSummary = {
+      id: updatedRoot.id,
+      morpheme: updatedRoot.morpheme,
+      language: updatedRoot.language,
+      core_meaning: updatedRoot.core_meaning,
+      mnemonic: updatedRoot.mnemonic,
+      thematic_cluster: updatedRoot.thematic_cluster,
+      sat_tier: updatedRoot.sat_tier,
+    };
+
+    const patchWordRootRefs = (w) => {
+      if (!w) return w;
+      let changed = false;
+      const next = { ...w };
+      if (Number(w.root) === targetId || Number(w.root_details?.id) === targetId) {
+        next.root_details = { ...(w.root_details || {}), ...rootSummary };
+        changed = true;
+      }
+      if (Array.isArray(w.roots_details) && w.roots_details.some((r) => Number(r?.id) === targetId)) {
+        next.roots_details = w.roots_details.map((r) =>
+          Number(r?.id) === targetId ? { ...r, ...rootSummary } : r
+        );
+        changed = true;
+      }
+      if (Number(w.prefix_root) === targetId || Number(w.prefix_root_details?.id) === targetId) {
+        next.prefix_root_details = { ...(w.prefix_root_details || {}), ...rootSummary };
+        changed = true;
+      }
+      if (Number(w.suffix_root) === targetId || Number(w.suffix_root_details?.id) === targetId) {
+        next.suffix_root_details = { ...(w.suffix_root_details || {}), ...rootSummary };
+        changed = true;
+      }
+      return changed ? next : w;
+    };
+
+    setRoots((prev) =>
+      prev.map((r) => {
+        if (Number(r.id) === targetId) {
+          return {
+            ...r,
+            ...rootSummary,
+            words: (r.words || []).map(patchWordRootRefs),
+          };
+        }
+        const nextWords = (r.words || []).map(patchWordRootRefs);
+        const anyChanged = nextWords.some((nw, idx) => nw !== r.words?.[idx]);
+        return anyChanged ? { ...r, words: nextWords } : r;
+      })
+    );
+
+    setWords((prev) => prev.map(patchWordRootRefs));
+    setPreloadedDeck((prev) => {
+      const next = prev.map(patchWordRootRefs);
+      if (user?.id) {
+        setCachedUserDeck(user.id, next);
+      }
+      return next;
+    });
+  }, [user?.id]);
+
   // Sync state whenever URL hash or browser history changes
   useEffect(() => {
     const handleLocationChange = () => {
@@ -714,6 +778,7 @@ export default function App() {
         onUpdateWordReview={handleUpdateWordReview}
         onUpdateWord={handleUpdateWord}
         onCreateRoot={handleCreateRoot}
+        onUpdateRoot={handleUpdateRoot}
       />
 
       {/* Error notification banner if API is unreachable */}
@@ -780,6 +845,7 @@ export default function App() {
             onUpdateWordReview={handleUpdateWordReview}
             onUpdateWord={handleUpdateWord}
             onCreateRoot={handleCreateRoot}
+            onUpdateRoot={handleUpdateRoot}
             externalMorphemeView={externalMorphemeView}
             onClearExternalMorphemeView={() => setExternalMorphemeView(null)}
             trajectoryRestoreTarget={trajectoryRestoreTarget}

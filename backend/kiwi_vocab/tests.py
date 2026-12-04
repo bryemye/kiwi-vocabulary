@@ -723,3 +723,54 @@ class KiwiVocabTests(TestCase):
 
         decompressed = json.loads(gzip.decompress(res_gzip.content).decode('utf-8'))
         self.assertEqual(decompressed, res_plain.json())
+
+    def test_inline_root_update_and_cache_invalidation(self):
+        regular_user = User.objects.create_user(username='student_root_edit', password='pw')
+        staff_user = User.objects.create_user(username='editor_root_edit', password='pw', is_staff=True)
+
+        # Warm roots and catalog caches
+        self.client.get('/api/vocab/roots/')
+        self.client.get('/api/vocab/catalog/')
+
+        # Non-staff cannot edit a root
+        self.client.force_authenticate(user=regular_user)
+        res_forbidden = self.client.patch(
+            f'/api/vocab/roots/{self.root.id}/',
+            {'core_meaning': 'hacked'},
+            format='json',
+        )
+        self.assertEqual(res_forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Staff can update all root fields via PATCH
+        self.client.force_authenticate(user=staff_user)
+        res_update = self.client.patch(
+            f'/api/vocab/roots/{self.root.id}/',
+            {
+                'morpheme': 'chron / chrono',
+                'language': 'Greek / Latin',
+                'core_meaning': 'time, duration',
+                'mnemonic': 'Think of a chronograph measuring time',
+                'thematic_cluster': 'Quantity & Relation',
+                'sat_tier': 'Tier 1 High-Yield',
+            },
+            format='json',
+        )
+        self.assertEqual(res_update.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_update.data['morpheme'], 'chron / chrono')
+        self.assertEqual(res_update.data['language'], 'Greek / Latin')
+        self.assertEqual(res_update.data['core_meaning'], 'time, duration')
+        self.assertEqual(res_update.data['mnemonic'], 'Think of a chronograph measuring time')
+        self.assertEqual(res_update.data['thematic_cluster'], 'Quantity & Relation')
+        self.assertEqual(res_update.data['sat_tier'], 'Tier 1 High-Yield')
+
+        # Cached roots and catalog endpoints reflect the updated root immediately
+        self.client.force_authenticate(user=None)
+        res_roots_after = self.client.get('/api/vocab/roots/')
+        roots_by_id = {r['id']: r for r in res_roots_after.data}
+        self.assertEqual(roots_by_id[self.root.id]['morpheme'], 'chron / chrono')
+        self.assertEqual(roots_by_id[self.root.id]['core_meaning'], 'time, duration')
+
+        res_catalog_after = self.client.get('/api/vocab/catalog/')
+        catalog_roots_by_id = {r['id']: r for r in res_catalog_after.data['roots']}
+        self.assertEqual(catalog_roots_by_id[self.root.id]['morpheme'], 'chron / chrono')
+        self.assertEqual(catalog_roots_by_id[self.root.id]['mnemonic'], 'Think of a chronograph measuring time')

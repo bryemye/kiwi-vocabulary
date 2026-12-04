@@ -78,6 +78,7 @@ export default function VocabView({
   onUpdateWordReview,
   onUpdateWord,
   onCreateRoot,
+  onUpdateRoot,
   externalMorphemeView,
   onClearExternalMorphemeView,
   trajectoryRestoreTarget = null,
@@ -1975,6 +1976,7 @@ export default function VocabView({
         }}
         onUpdateWord={onUpdateWord}
         onCreateRoot={onCreateRoot}
+        onUpdateRoot={onUpdateRoot}
       />
 
     </div>

@@ -25,7 +25,8 @@ export default function AdminReviewBar({
   roots = [],
   onUpdateWordReview,
   onUpdateWord,
-  onCreateRoot
+  onCreateRoot,
+  onUpdateRoot
 }) {
   const [exportNotice, setExportNotice] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -187,6 +188,7 @@ export default function AdminReviewBar({
         onSaveReview={onUpdateWordReview}
         onUpdateWord={onUpdateWord}
         onCreateRoot={onCreateRoot}
+        onUpdateRoot={onUpdateRoot}
       />
     </>
   );

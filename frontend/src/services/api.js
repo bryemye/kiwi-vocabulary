@@ -478,6 +478,18 @@ export async function updateVocabularyWord(id, wordData) {
   return data;
 }
 
+async function parseRootMutationResponse(res, fallbackMessage) {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const firstFieldError =
+      typeof data === 'object' && data !== null
+        ? Object.values(data).flat().find(Boolean)
+        : null;
+    throw new Error(data.detail || data.error || firstFieldError || fallbackMessage);
+  }
+  return data;
+}
+
 export async function createRoot(rootData) {
   const res = await fetch(`${API_BASE}/vocab/roots/`, {
     method: 'POST',
@@ -488,13 +500,18 @@ export async function createRoot(rootData) {
     body: JSON.stringify(rootData),
   });
 
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const firstFieldError =
-      typeof data === 'object' && data !== null
-        ? Object.values(data).flat().find(Boolean)
-        : null;
-    throw new Error(data.detail || data.error || firstFieldError || 'Failed to create root');
-  }
-  return data;
+  return parseRootMutationResponse(res, 'Failed to create root');
+}
+
+export async function updateRoot(id, rootData) {
+  const res = await fetch(`${API_BASE}/vocab/roots/${id}/`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify(rootData),
+  });
+
+  return parseRootMutationResponse(res, 'Failed to update root');
 }

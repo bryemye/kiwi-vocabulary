@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   ShieldCheck, 
   Check, 
@@ -31,7 +31,7 @@ import {
   normalizeHistoryEntries,
   getAllVerificationHistory,
 } from '../services/editorialService';
-import { updateVocabularyWord, createRoot } from '../services/api';
+import { updateVocabularyWord, createRoot, updateRoot } from '../services/api';
 import VerificationHistoryList from './VerificationHistoryList';
 
 const ROOT_LANGUAGES = [
@@ -71,6 +71,15 @@ const ROOT_TIERS = [
   'Tier 3 Advanced',
 ];
 
+const EMPTY_ROOT_FORM = {
+  morpheme: '',
+  language: 'Latin',
+  core_meaning: '',
+  mnemonic: '',
+  thematic_cluster: 'Motion & Travel',
+  sat_tier: 'Tier 1 High-Yield',
+};
+
 function extractInitialRootIds(wordObj) {
   if (!wordObj) return [];
   if (Array.isArray(wordObj.roots) && wordObj.roots.length > 0) {
@@ -100,7 +109,8 @@ export default function EditorialReviewModal({
   initialTab = 'LEXICON',
   onSaveReview,
   onUpdateWord,
-  onCreateRoot
+  onCreateRoot,
+  onUpdateRoot
 }) {
   const [selectedWordName, setSelectedWordName] = useState(() => {
     if (initialWord) {
@@ -141,16 +151,12 @@ export default function EditorialReviewModal({
   const [rootToAddId, setRootToAddId] = useState('');
   const [rootPickerFilter, setRootPickerFilter] = useState('');
   const [showNewRootForm, setShowNewRootForm] = useState(false);
+  const [editingRootId, setEditingRootId] = useState(null);
   const [isCreatingRoot, setIsCreatingRoot] = useState(false);
-  const [newRootForm, setNewRootForm] = useState({
-    morpheme: '',
-    language: 'Latin',
-    core_meaning: '',
-    mnemonic: '',
-    thematic_cluster: 'Motion & Travel',
-    sat_tier: 'Tier 1 High-Yield',
-  });
+  const [newRootForm, setNewRootForm] = useState(EMPTY_ROOT_FORM);
   const [saveToast, setSaveToast] = useState(null);
+  const lastSyncedWordIdRef = useRef(null);
+  const skipWordFormSyncRef = useRef(false);
 
   // Sync initial word and tab when modal opens
   useEffect(() => {
@@ -167,6 +173,11 @@ export default function EditorialReviewModal({
       if (nextTab === 'HISTORY' || initialWord) {
         setMobileView('detail');
       }
+    } else {
+      lastSyncedWordIdRef.current = null;
+      setShowNewRootForm(false);
+      setEditingRootId(null);
+      setNewRootForm(EMPTY_ROOT_FORM);
     }
   }, [isOpen, initialTab, initialWord]);
 
@@ -177,38 +188,52 @@ export default function EditorialReviewModal({
     return words.find(w => w.word?.toLowerCase().trim() === lower) || words[0] || null;
   }, [words, selectedWordName]);
 
-  // Sync form data when active word changes
+  // Sync form data when active word changes (skipping when only a linked root's metadata was edited inline)
   useEffect(() => {
-    if (activeWord) {
-      const stored = getWordReview(activeWord.word);
-      const rev = activeWord.review || stored;
-      setReviewFormData({
-        verified: Boolean(rev?.verified),
-        notes: rev?.notes || '',
-        verifiedBy: rev?.verifiedBy || 'Admin'
-      });
-      const prefixRootId = activeWord.prefix_root || activeWord.prefix_root_details?.id || '';
-      const suffixRootId = activeWord.suffix_root || activeWord.suffix_root_details?.id || '';
-      setWordFormData({
-        word: activeWord.word || '',
-        prefix: activeWord.prefix || '',
-        prefixMode: prefixRootId ? 'root' : 'custom',
-        prefixRoot: prefixRootId ? String(prefixRootId) : '',
-        suffix: activeWord.suffix || '',
-        suffixMode: suffixRootId ? 'root' : 'custom',
-        suffixRoot: suffixRootId ? String(suffixRootId) : '',
-        roots: extractInitialRootIds(activeWord),
-        mnemonic: activeWord.mnemonic || '',
-        definition: activeWord.definition || '',
-        sat_sentence: activeWord.sat_sentence || '',
-        connotation: activeWord.connotation || 'neutral',
-        part_of_speech: activeWord.part_of_speech || 'adjective',
-        pronunciation: activeWord.pronunciation || '',
-      });
-      setRootToAddId('');
-      setRootPickerFilter('');
+    if (!isOpen || !activeWord) return;
+    const isSameWord = lastSyncedWordIdRef.current === activeWord.id;
+    if (isSameWord && skipWordFormSyncRef.current) {
+      return;
     }
-  }, [activeWord]);
+    if (!isSameWord) {
+      setShowNewRootForm(false);
+      setEditingRootId(null);
+      setNewRootForm(EMPTY_ROOT_FORM);
+    }
+    lastSyncedWordIdRef.current = activeWord.id;
+
+    const stored = getWordReview(activeWord.word);
+    const rev = activeWord.review || stored;
+    setReviewFormData({
+      verified: Boolean(rev?.verified),
+      notes: rev?.notes || '',
+      verifiedBy: rev?.verifiedBy || 'Admin'
+    });
+    const prefixRootId = activeWord.prefix_root || activeWord.prefix_root_details?.id || '';
+    const suffixRootId = activeWord.suffix_root || activeWord.suffix_root_details?.id || '';
+    setWordFormData({
+      word: activeWord.word || '',
+      prefix: activeWord.prefix || '',
+      prefixMode: prefixRootId ? 'root' : 'custom',
+      prefixRoot: prefixRootId ? String(prefixRootId) : '',
+      suffix: activeWord.suffix || '',
+      suffixMode: suffixRootId ? 'root' : 'custom',
+      suffixRoot: suffixRootId ? String(suffixRootId) : '',
+      roots: extractInitialRootIds(activeWord),
+      mnemonic: activeWord.mnemonic || '',
+      definition: activeWord.definition || '',
+      sat_sentence: activeWord.sat_sentence || '',
+      connotation: activeWord.connotation || 'neutral',
+      part_of_speech: activeWord.part_of_speech || 'adjective',
+      pronunciation: activeWord.pronunciation || '',
+    });
+    setRootToAddId('');
+    setRootPickerFilter('');
+  }, [activeWord, isOpen]);
+
+  useEffect(() => {
+    skipWordFormSyncRef.current = false;
+  });
 
   // Close on Escape key
   useEffect(() => {
@@ -513,42 +538,80 @@ export default function EditorialReviewModal({
     }
   };
 
-  const handleCreateInlineRoot = async () => {
+  const handleCancelRootForm = () => {
+    setShowNewRootForm(false);
+    setEditingRootId(null);
+    setNewRootForm(EMPTY_ROOT_FORM);
+  };
+
+  const handleToggleNewRootForm = () => {
+    if (showNewRootForm) {
+      handleCancelRootForm();
+    } else {
+      setEditingRootId(null);
+      setNewRootForm(EMPTY_ROOT_FORM);
+      setShowNewRootForm(true);
+    }
+  };
+
+  const handleStartEditRoot = (rootObj) => {
+    if (!rootObj?.id) return;
+    if (showNewRootForm && Number(editingRootId) === Number(rootObj.id)) {
+      handleCancelRootForm();
+      return;
+    }
+    setEditingRootId(Number(rootObj.id));
+    setNewRootForm({
+      morpheme: rootObj.morpheme || '',
+      language: rootObj.language || 'Latin',
+      core_meaning: rootObj.core_meaning || '',
+      mnemonic: rootObj.mnemonic || '',
+      thematic_cluster: rootObj.thematic_cluster || 'Motion & Travel',
+      sat_tier: rootObj.sat_tier || 'Tier 1 High-Yield',
+    });
+    setShowNewRootForm(true);
+  };
+
+  const handleSubmitInlineRoot = async () => {
     const morpheme = newRootForm.morpheme.trim();
     const coreMeaning = newRootForm.core_meaning.trim();
     if (!morpheme || !coreMeaning || isCreatingRoot) return;
     setIsCreatingRoot(true);
+    const payload = {
+      morpheme,
+      language: newRootForm.language || 'Latin',
+      core_meaning: coreMeaning,
+      mnemonic: newRootForm.mnemonic.trim(),
+      thematic_cluster: newRootForm.thematic_cluster,
+      sat_tier: newRootForm.sat_tier,
+    };
+
     try {
-      const created = await createRoot({
-        morpheme,
-        language: newRootForm.language || 'Latin',
-        core_meaning: coreMeaning,
-        mnemonic: newRootForm.mnemonic.trim(),
-        thematic_cluster: newRootForm.thematic_cluster,
-        sat_tier: newRootForm.sat_tier,
-      });
-      if (onCreateRoot) {
-        onCreateRoot(created);
+      if (editingRootId) {
+        const updated = await updateRoot(editingRootId, payload);
+        skipWordFormSyncRef.current = true;
+        if (onUpdateRoot) {
+          onUpdateRoot(updated);
+        }
+        handleCancelRootForm();
+        setSaveToast(`Updated root [${updated.morpheme.toUpperCase()}]!`);
+      } else {
+        const created = await createRoot(payload);
+        if (onCreateRoot) {
+          onCreateRoot(created);
+        }
+        if (created?.id) {
+          setWordFormData((prev) => ({
+            ...prev,
+            roots: prev.roots.includes(Number(created.id)) ? prev.roots : [...prev.roots, Number(created.id)],
+          }));
+        }
+        handleCancelRootForm();
+        setSaveToast(`Created & attached root [${created.morpheme.toUpperCase()}]!`);
       }
-      if (created?.id) {
-        setWordFormData((prev) => ({
-          ...prev,
-          roots: prev.roots.includes(Number(created.id)) ? prev.roots : [...prev.roots, Number(created.id)],
-        }));
-      }
-      setShowNewRootForm(false);
-      setNewRootForm({
-        morpheme: '',
-        language: 'Latin',
-        core_meaning: '',
-        mnemonic: '',
-        thematic_cluster: 'Motion & Travel',
-        sat_tier: 'Tier 1 High-Yield',
-      });
-      setSaveToast(`Created & attached root [${created.morpheme.toUpperCase()}]!`);
       setTimeout(() => setSaveToast(null), 3000);
     } catch (err) {
-      alert(`Failed to create root: ${err.message}`);
+      alert(`Failed to ${editingRootId ? 'update' : 'create'} root: ${err.message}`);
     } finally {
       setIsCreatingRoot(false);
     }
@@ -1172,11 +1235,15 @@ export default function EditorialReviewModal({
                           </label>
                           <button
                             type="button"
-                            onClick={() => setShowNewRootForm((prev) => !prev)}
+                            onClick={handleToggleNewRootForm}
                             className="inline-flex items-center space-x-1 px-2 py-0.5 bg-[#EDF5E5] hover:bg-[#DCEDD0] text-[#2F441E] border border-[#111410] text-[10px] font-mono font-black uppercase transition"
                           >
-                            <Plus className="w-3 h-3" />
-                            <span>{showNewRootForm ? 'Cancel New Root' : 'New Root'}</span>
+                            {showNewRootForm ? <X className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
+                            <span>
+                              {showNewRootForm
+                                ? (editingRootId ? 'Cancel Edit' : 'Cancel New Root')
+                                : 'New Root'}
+                            </span>
                           </button>
                         </div>
 
@@ -1201,6 +1268,18 @@ export default function EditorialReviewModal({
                                 </span>
                               </div>
                               <div className="flex items-center space-x-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartEditRoot(r)}
+                                  className={`p-1 border border-[#111410] transition ${
+                                    showNewRootForm && Number(editingRootId) === Number(r.id)
+                                      ? 'bg-[#7BB33B] text-white'
+                                      : 'bg-white hover:bg-[#EDF5E5] text-[#2F441E]'
+                                  }`}
+                                  title={`Edit root [${r.morpheme.toUpperCase()}]`}
+                                >
+                                  <Edit3 className="w-3 h-3" />
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => handleMoveRoot(idx, -1)}
@@ -1255,23 +1334,45 @@ export default function EditorialReviewModal({
                                 </option>
                               ))}
                             </select>
-                            <button
-                              type="button"
-                              onClick={() => handleAddRoot(rootToAddId)}
-                              disabled={!rootToAddId}
-                              className="px-3 py-1.5 bg-[#111410] hover:bg-[#2F441E] text-white text-[11px] font-mono font-black uppercase border border-[#111410] disabled:opacity-40 inline-flex items-center justify-center space-x-1 shrink-0"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>Add Root</span>
-                            </button>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleAddRoot(rootToAddId)}
+                                disabled={!rootToAddId}
+                                className="flex-1 sm:flex-none px-3 py-1.5 bg-[#111410] hover:bg-[#2F441E] text-white text-[11px] font-mono font-black uppercase border border-[#111410] disabled:opacity-40 inline-flex items-center justify-center space-x-1 shrink-0"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Add Root</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const selected = roots.find((r) => Number(r.id) === Number(rootToAddId));
+                                  if (selected) handleStartEditRoot(selected);
+                                }}
+                                disabled={!rootToAddId}
+                                className={`px-2 py-1.5 border border-[#111410] disabled:opacity-40 inline-flex items-center justify-center shrink-0 transition ${
+                                  showNewRootForm && rootToAddId && Number(editingRootId) === Number(rootToAddId)
+                                    ? 'bg-[#7BB33B] text-white'
+                                    : 'bg-[#FAFBF8] hover:bg-[#EDF5E5] text-[#2F441E]'
+                                }`}
+                                title={rootToAddId ? 'Edit selected root' : 'Select a root to edit'}
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
                         </div>
 
-                        {/* Inline Quick-Create Root Form */}
+                        {/* Inline Quick-Create / Edit Root Form */}
                         {showNewRootForm && (
                           <div className="p-3 bg-[#EDF5E5]/60 border-2 border-[#111410] space-y-2.5 mt-2">
-                            <div className="text-[10px] font-mono font-black uppercase text-[#2F441E]">
-                              Create New Root &amp; Attach to Word
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="text-[10px] font-mono font-black uppercase text-[#2F441E]">
+                                {editingRootId
+                                  ? `Edit Root [${(roots.find((r) => Number(r.id) === Number(editingRootId))?.morpheme || newRootForm.morpheme || '').toUpperCase()}]`
+                                  : 'Create New Root & Attach to Word'}
+                              </div>
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                               <input
@@ -1286,6 +1387,9 @@ export default function EditorialReviewModal({
                                 onChange={(e) => setNewRootForm((p) => ({ ...p, language: e.target.value }))}
                                 className="text-xs font-mono px-2 py-1.5 bg-white border border-[#111410]"
                               >
+                                {newRootForm.language && !ROOT_LANGUAGES.includes(newRootForm.language) && (
+                                  <option value={newRootForm.language}>{newRootForm.language}</option>
+                                )}
                                 {ROOT_LANGUAGES.map((lang) => (
                                   <option key={lang} value={lang}>{lang}</option>
                                 ))}
@@ -1304,6 +1408,9 @@ export default function EditorialReviewModal({
                                 onChange={(e) => setNewRootForm((p) => ({ ...p, thematic_cluster: e.target.value }))}
                                 className="text-xs font-mono px-2 py-1.5 bg-white border border-[#111410]"
                               >
+                                {newRootForm.thematic_cluster && !ROOT_CLUSTERS.includes(newRootForm.thematic_cluster) && (
+                                  <option value={newRootForm.thematic_cluster}>{newRootForm.thematic_cluster}</option>
+                                )}
                                 {ROOT_CLUSTERS.map((c) => (
                                   <option key={c} value={c}>{c}</option>
                                 ))}
@@ -1313,6 +1420,9 @@ export default function EditorialReviewModal({
                                 onChange={(e) => setNewRootForm((p) => ({ ...p, sat_tier: e.target.value }))}
                                 className="text-xs font-mono px-2 py-1.5 bg-white border border-[#111410]"
                               >
+                                {newRootForm.sat_tier && !ROOT_TIERS.includes(newRootForm.sat_tier) && (
+                                  <option value={newRootForm.sat_tier}>{newRootForm.sat_tier}</option>
+                                )}
                                 {ROOT_TIERS.map((t) => (
                                   <option key={t} value={t}>{t}</option>
                                 ))}
@@ -1325,14 +1435,24 @@ export default function EditorialReviewModal({
                                 className="text-xs font-mono px-2.5 py-1.5 bg-white border border-[#111410]"
                               />
                             </div>
-                            <div className="flex justify-end">
+                            <div className="flex items-center justify-end gap-2">
                               <button
                                 type="button"
-                                onClick={handleCreateInlineRoot}
+                                onClick={handleCancelRootForm}
+                                disabled={isCreatingRoot}
+                                className="px-3 py-1.5 bg-white hover:bg-[#FAFBF8] text-[#111410] border border-[#111410] text-[10px] font-mono font-bold uppercase disabled:opacity-40"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleSubmitInlineRoot}
                                 disabled={isCreatingRoot || !newRootForm.morpheme.trim() || !newRootForm.core_meaning.trim()}
                                 className="px-3 py-1.5 bg-[#7BB33B] hover:bg-[#84C341] text-white border-2 border-[#111410] text-[10px] font-mono font-black uppercase disabled:opacity-40"
                               >
-                                {isCreatingRoot ? 'Creating...' : 'Create & Attach Root'}
+                                {isCreatingRoot
+                                  ? (editingRootId ? 'Saving...' : 'Creating...')
+                                  : (editingRootId ? 'Save Root Changes' : 'Create & Attach Root')}
                               </button>
                             </div>
                           </div>
