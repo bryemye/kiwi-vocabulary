@@ -249,8 +249,12 @@ export default function VocabView({
   const [selectedRootId, setSelectedRootId] = useState(initialRootId || 'ALL');
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Track whether we are using an instant preloaded deck or restored guest session
+  // Track whether we have an active initialized deck (preloaded, restored guest, or dealt locally)
   const hasInitializedFromPreloadedRef = useRef(Boolean(preloadedDeck?.length || initialGuestSession?.deck?.length));
+  const onSaveGuestSessionRef = useRef(onSaveGuestSession);
+  useEffect(() => {
+    onSaveGuestSessionRef.current = onSaveGuestSession;
+  }, [onSaveGuestSession]);
 
   // Deck & Session States (Study Deck)
   const [sessionDeck, setSessionDeck] = useState(() => {
@@ -412,6 +416,7 @@ export default function VocabView({
     const variedDeck = shuffleWithMorphemeVariety(slice);
     const resetStats = { correct: 0, total: 0 };
 
+    hasInitializedFromPreloadedRef.current = variedDeck.length > 0;
     setSessionDeck(variedDeck);
     setCurrentIndex(0);
     setIsFlipped(false);
@@ -424,15 +429,15 @@ export default function VocabView({
       setSessionRound((prev) => prev + 1);
     }
 
-    if (syncGuest && isGuestMode && onSaveGuestSession) {
-      onSaveGuestSession({
+    if (syncGuest && isGuestMode && onSaveGuestSessionRef.current) {
+      onSaveGuestSessionRef.current({
         currentIndex: 0,
         roundStats: resetStats,
         isSessionComplete: false,
         deck: variedDeck,
       });
     }
-  }, [filteredWords, isGuestMode, onSaveGuestSession]);
+  }, [filteredWords, isGuestMode]);
 
   // Initialize or re-shuffle session deck (15-word slice with morpheme variety)
   const initializeSession = useCallback((advanceRound = false) => {
@@ -443,7 +448,6 @@ export default function VocabView({
   // Deal a fresh 15-card study deck (avoiding current deck cards when possible)
   const handleNextDeck = useCallback(() => {
     if (submitting) return;
-    hasInitializedFromPreloadedRef.current = false;
     subsetPracticeInfoRef.current = null;
     setSubsetPracticeInfo(null);
     const currentIds = new Set(sessionDeck.map((w) => w.id));
