@@ -1,0 +1,436 @@
+/* Alphabet Mouth Sagittal Stroke Animations (Complete A–Z)
+ * Timeline respects left-to-right causality:
+ *   0%-15%   Rest
+ *   15%-42%  Throat / pressure initiates on the left
+ *   32%-72%  Tongue / lips articulate & airflow expels right (or up for nasals M, N)
+ *   80%-100% Settle cleanly back to crisp readable capital letter
+ */
+
+.mouth-stage {
+  --mouth-dur: 2050ms;
+  --mouth-iter: 1;
+}
+
+.mouth-stage[data-loop="true"] {
+  --mouth-iter: infinite;
+}
+
+.mouth-part {
+  transform-box: fill-box;
+  transform-origin: center center;
+}
+
+/* =========================================================
+ * SHARED THROAT PUSH / BRACE / HUM
+ * ========================================================= */
+@keyframes am-throat-push {
+  0%, 100% { transform: translateX(0); stroke: #111410; }
+  22% { transform: translateX(5px); stroke: #42281D; }
+  52% { transform: translateX(7px); stroke: #7BB33B; }
+  74% { transform: translateX(3px); stroke: #42281D; }
+}
+
+@keyframes am-throat-brace {
+  0%, 100% { transform: translateX(0); stroke: #111410; }
+  24%, 52% { transform: translateX(2.5px); stroke: #62685E; }
+}
+
+@keyframes am-throat-hum {
+  0%, 100% { transform: translate(0, 0); stroke: #111410; }
+  20% { transform: translate(2px, -1px); stroke: #7BB33B; }
+  32% { transform: translate(4px, 1px); stroke: #2F441E; }
+  44% { transform: translate(3px, -1px); stroke: #7BB33B; }
+  56% { transform: translate(4px, 1px); stroke: #2F441E; }
+}
+
+/* A */
+@keyframes am-a-throat-leg {
+  0%, 100% { transform: translateX(0) rotate(0deg); stroke: #111410; }
+  28%, 62% { transform: translateX(6px) rotate(-3deg); stroke: #7BB33B; }
+}
+@keyframes am-a-tongue-bar {
+  0%, 100% { transform: translateY(0) scaleX(1); stroke: #111410; }
+  32%, 65% { transform: translateY(5px) scaleX(1.06); stroke: #42281D; }
+}
+@keyframes am-a-front-leg {
+  0%, 100% { transform: translateX(0); }
+  32%, 64% { transform: translateX(3px); }
+}
+
+/* B */
+@keyframes am-b-lip-upper {
+  0%, 100% { transform: translate(0, 0) scale(1, 1); stroke: #111410; }
+  26%, 40% { transform: translate(5px, 0) scale(1.12, 0.66); stroke: #42281D; }
+  56%, 68% { transform: translate(8px, -2px) scale(1.05, 1.04); stroke: #7BB33B; }
+}
+@keyframes am-b-lip-lower {
+  0%, 100% { transform: translate(0, 0) scale(1, 1); stroke: #111410; }
+  26%, 40% { transform: translate(5px, 0) scale(1.12, 0.66); stroke: #42281D; }
+  56%, 68% { transform: translate(8px, 2px) scale(1.05, 1.04); stroke: #7BB33B; }
+}
+
+/* C */
+@keyframes am-c-mouth {
+  0%, 100% { transform: scale(1); stroke: #111410; }
+  32%, 64% { transform: scale(1.04, 1.07) translateX(-2px); stroke: #2F441E; }
+}
+
+/* D */
+@keyframes am-d-expel-curve {
+  0%, 100% { transform: translateX(0) scale(1); stroke: #111410; }
+  22% { transform: translateX(-2px) scaleX(0.95); stroke: #42281D; }
+  46%, 68% { transform: translateX(9px) scale(1.08, 1.04); stroke: #7BB33B; }
+}
+
+/* E */
+@keyframes am-e-throat-stem {
+  0%, 100% { transform: translateX(0) scaleY(1); stroke: #111410; }
+  30%, 66% { transform: translateX(5px) scaleY(1.2); stroke: #42281D; }
+}
+@keyframes am-e-palate-roof {
+  0%, 100% { transform: translate(0, 0); stroke: #111410; }
+  30%, 66% { transform: translate(5px, -8px); stroke: #42281D; }
+}
+@keyframes am-e-tongue-mid {
+  0%, 100% { transform: translate(0, 0) scaleX(1); stroke: #111410; }
+  32%, 66% { transform: translate(5px, -10px) scaleX(1.04); stroke: #7BB33B; }
+}
+@keyframes am-e-jaw-base {
+  0%, 100% { transform: translate(0, 0); stroke: #111410; }
+  30%, 66% { transform: translate(5px, 8px); stroke: #42281D; }
+}
+
+/* F */
+@keyframes am-f-upper-teeth {
+  0%, 100% { transform: translateY(0); stroke: #111410; }
+  28%, 64% { transform: translateY(4px) translateX(2px); stroke: #42281D; }
+}
+@keyframes am-f-lower-lip {
+  0%, 100% { transform: translateY(0); stroke: #111410; }
+  28%, 64% { transform: translateY(-4px) translateX(4px); stroke: #0284C7; }
+}
+
+/* G */
+@keyframes am-g-curve {
+  0%, 100% { transform: scale(1); stroke: #111410; }
+  24%, 56% { transform: scale(1.04, 1.05) translateX(3px); stroke: #2F441E; }
+}
+@keyframes am-g-velar-latch {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); stroke: #111410; }
+  24% { transform: translate(-3px, -5px) rotate(-10deg); stroke: #42281D; }
+  48%, 66% { transform: translate(5px, 3px) rotate(6deg); stroke: #7BB33B; }
+}
+
+/* H */
+@keyframes am-h-bridge {
+  0%, 100% { transform: scaleX(1); stroke: #111410; }
+  30%, 64% { transform: translateX(4px) scaleX(1.08); stroke: #0284C7; }
+}
+@keyframes am-h-front-wall {
+  0%, 100% { transform: translateX(0); stroke: #111410; }
+  30%, 64% { transform: translateX(7px); stroke: #42281D; }
+}
+
+/* I */
+@keyframes am-i-column {
+  0%, 100% { transform: translateY(0) scaleY(1); stroke: #111410; }
+  28%, 64% { transform: translateY(-3px) scaleY(1.05); stroke: #7BB33B; }
+}
+
+/* J */
+@keyframes am-j-scoop {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); stroke: #111410; }
+  26% { transform: translate(0, 4px) rotate(3deg); stroke: #42281D; }
+  50%, 68% { transform: translate(7px, -4px) rotate(-8deg); stroke: #7BB33B; }
+}
+
+/* K */
+@keyframes am-k-arm-up {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); stroke: #111410; }
+  22% { transform: translate(-2px, 2px) rotate(6deg); stroke: #42281D; }
+  46%, 64% { transform: translate(6px, -4px) rotate(-10deg); stroke: #0284C7; }
+}
+@keyframes am-k-arm-down {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); stroke: #111410; }
+  22% { transform: translate(-2px, -2px) rotate(-6deg); stroke: #42281D; }
+  46%, 64% { transform: translate(6px, 4px) rotate(10deg); stroke: #0284C7; }
+}
+
+/* L */
+@keyframes am-l-tongue-tip {
+  0%, 100% { transform: translateX(0) rotate(0deg); stroke: #111410; }
+  28%, 64% { transform: translateX(5px) rotate(-9deg); stroke: #7BB33B; }
+}
+
+/* M */
+@keyframes am-m-lip-seal-right {
+  0%, 100% { transform: translateX(0); stroke: #111410; }
+  28%, 64% { transform: translateX(-5px); stroke: #42281D; }
+}
+@keyframes am-m-center-v {
+  0%, 100% { transform: translateY(0) scaleX(1); stroke: #111410; }
+  28%, 64% { transform: translateY(4px) scaleX(0.9); stroke: #42281D; }
+}
+
+/* N */
+@keyframes am-n-seal {
+  0%, 100% { transform: translate(0, 0) scale(1); stroke: #111410; }
+  28%, 64% { transform: translate(1px, -4px) scale(1.02); stroke: #42281D; }
+}
+@keyframes am-n-front-wall {
+  0%, 100% { transform: translateX(0); stroke: #111410; }
+  28%, 64% { transform: translateX(-3px); stroke: #42281D; }
+}
+
+/* O */
+@keyframes am-o-ring {
+  0%, 100% { transform: scale(1, 1) translateX(0); stroke: #111410; }
+  28%, 64% { transform: scale(0.92, 1.06) translateX(5px); stroke: #7BB33B; }
+}
+
+/* P */
+@keyframes am-p-top-bowl {
+  0%, 100% { transform: translateX(0) scale(1); stroke: #111410; }
+  22% { transform: translateX(-4px) scaleX(0.84); stroke: #42281D; }
+  46%, 64% { transform: translateX(10px) scale(1.1, 1.05); stroke: #7BB33B; }
+}
+@keyframes am-p-jaw-drop {
+  0%, 100% { transform: translateY(0) rotate(0deg); stroke: #111410; }
+  20% { transform: translateY(-2px) rotate(0deg); stroke: #42281D; }
+  46%, 62% { transform: translateY(11px) rotate(4deg); stroke: #7BB33B; }
+  82% { transform: translateY(0) rotate(0deg); stroke: #111410; }
+}
+
+/* Q */
+@keyframes am-q-ring {
+  0%, 100% { transform: scale(1) translateX(0); stroke: #111410; }
+  26%, 60% { transform: scale(0.94, 1.04) translateX(3px); stroke: #42281D; }
+}
+@keyframes am-q-tail {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); stroke: #111410; }
+  44%, 68% { transform: translate(7px, 4px) rotate(-10deg); stroke: #7BB33B; }
+}
+
+/* R */
+@keyframes am-r-curl {
+  0%, 100% { transform: translateX(0) scaleX(1); stroke: #111410; }
+  26%, 62% { transform: translateX(4px) scaleX(0.93); stroke: #42281D; }
+}
+@keyframes am-r-leg {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); stroke: #111410; }
+  36%, 64% { transform: translate(6px, -2px) rotate(-10deg); stroke: #7BB33B; }
+}
+
+/* S */
+@keyframes am-s-blade {
+  0%, 100% { transform: scale(1) translateX(0); stroke: #111410; }
+  28%, 64% { transform: scale(0.95, 1.05) translateX(3px); stroke: #0284C7; }
+}
+
+/* T */
+@keyframes am-t-roof {
+  0%, 100% { transform: translateY(0); stroke: #111410; }
+  20%, 38% { transform: translateY(-3px); stroke: #42281D; }
+}
+@keyframes am-t-release {
+  0%, 100% { transform: translateY(0); stroke: #111410; }
+  20% { transform: translateY(-2px); stroke: #42281D; }
+  44%, 64% { transform: translateY(9px); stroke: #0284C7; }
+}
+
+/* U */
+@keyframes am-u-trough {
+  0%, 100% { transform: translateY(0); stroke: #111410; }
+  28%, 62% { transform: translate(3px, 4px); stroke: #42281D; }
+}
+@keyframes am-u-lip-exit {
+  0%, 100% { transform: translate(0, 0); stroke: #111410; }
+  32%, 66% { transform: translate(6px, -4px); stroke: #7BB33B; }
+}
+
+/* V */
+@keyframes am-v-left {
+  0%, 100% { transform: translateX(0) rotate(0deg); stroke: #111410; }
+  24%, 62% { transform: translateX(4px) rotate(-3deg); stroke: #7BB33B; }
+}
+@keyframes am-v-right {
+  0%, 100% { transform: translateX(0) rotate(0deg); stroke: #111410; }
+  24%, 62% { transform: translateX(-3px) rotate(4deg); stroke: #42281D; }
+}
+
+/* W */
+@keyframes am-w-lips {
+  0%, 100% { transform: scale(1, 1) translateX(0); stroke: #111410; }
+  26% { transform: scale(0.86, 1.04) translateX(1px); stroke: #42281D; }
+  50%, 68% { transform: scale(1.06, 0.96) translateX(6px); stroke: #7BB33B; }
+}
+
+/* X */
+@keyframes am-x-arm-1 {
+  0%, 100% { transform: rotate(0deg) translateX(0); stroke: #111410; }
+  24% { transform: rotate(6deg); stroke: #42281D; }
+  48%, 66% { transform: rotate(-6deg) translateX(5px); stroke: #0284C7; }
+}
+@keyframes am-x-arm-2 {
+  0%, 100% { transform: rotate(0deg) translateX(0); stroke: #111410; }
+  24% { transform: rotate(-6deg); stroke: #42281D; }
+  48%, 66% { transform: rotate(6deg) translateX(5px); stroke: #0284C7; }
+}
+
+/* Y */
+@keyframes am-y-stem {
+  0%, 100% { transform: translateY(0); stroke: #111410; }
+  24%, 56% { transform: translateY(-4px); stroke: #7BB33B; }
+}
+@keyframes am-y-fork {
+  0%, 100% { transform: translate(0, 0) scale(1); stroke: #111410; }
+  30%, 64% { transform: translate(5px, -3px) scale(0.95, 1.05); stroke: #7BB33B; }
+}
+
+/* Z */
+@keyframes am-z-frame {
+  0%, 100% { transform: translateX(0); stroke: #111410; }
+  28%, 64% { transform: translateX(3px); stroke: #42281D; }
+}
+@keyframes am-z-blade {
+  0%, 100% { transform: translate(0, 0); stroke: #111410; }
+  24% { transform: translate(3px, -2px); stroke: #7BB33B; }
+  36% { transform: translate(5px, 2px); stroke: #0284C7; }
+  48% { transform: translate(3px, -2px); stroke: #7BB33B; }
+  60% { transform: translate(5px, 2px); stroke: #0284C7; }
+}
+
+/* =========================================================
+ * AIRFLOW & EXPULSION OVERLAYS
+ * ========================================================= */
+@keyframes am-airflow-stream {
+  0%, 18% { opacity: 0; transform: translateX(-12px); stroke-dashoffset: 24; }
+  36%, 68% { opacity: 1; transform: translateX(8px); stroke-dashoffset: 0; }
+  88%, 100% { opacity: 0; transform: translateX(20px); stroke-dashoffset: -12; }
+}
+
+@keyframes am-expulsion-arc {
+  0%, 24% { opacity: 0; transform: translateX(-6px) scale(0.85); }
+  46%, 68% { opacity: 1; transform: translateX(12px) scale(1.08); }
+  90%, 100% { opacity: 0; transform: translateX(22px) scale(1.15); }
+}
+
+@keyframes am-nasal-up {
+  0%, 20% { opacity: 0; transform: translateY(8px) scale(0.9); }
+  44%, 72% { opacity: 1; transform: translateY(-10px) scale(1.05); }
+  92%, 100% { opacity: 0; transform: translateY(-18px) scale(1.1); }
+}
+
+/* =========================================================
+ * CLASS BINDINGS
+ * ========================================================= */
+.mouth-stage[data-playing="true"] .am-throat-push { animation: am-throat-push var(--mouth-dur) ease-in-out var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-throat-brace { animation: am-throat-brace var(--mouth-dur) ease-in-out var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-throat-hum { animation: am-throat-hum var(--mouth-dur) ease-in-out var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-a-throat-leg { animation: am-a-throat-leg var(--mouth-dur) cubic-bezier(0.22, 1, 0.36, 1) var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-a-tongue-bar { animation: am-a-tongue-bar var(--mouth-dur) ease-in-out var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-a-front-leg { animation: am-a-front-leg var(--mouth-dur) ease-in-out var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-b-lip-upper { transform-origin: 0% 100%; animation: am-b-lip-upper var(--mouth-dur) cubic-bezier(0.34, 1.4, 0.64, 1) var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-b-lip-lower { transform-origin: 0% 0%; animation: am-b-lip-lower var(--mouth-dur) cubic-bezier(0.34, 1.4, 0.64, 1) var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-c-mouth { animation: am-c-mouth var(--mouth-dur) ease-in-out var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-d-expel-curve { animation: am-d-expel-curve var(--mouth-dur) cubic-bezier(0.34, 1.45, 0.64, 1) var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-e-throat-stem { transform-origin: center center; animation: am-e-throat-stem var(--mouth-dur) cubic-bezier(0.22, 1, 0.36, 1) var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-e-palate-roof { animation: am-e-palate-roof var(--mouth-dur) cubic-bezier(0.22, 1, 0.36, 1) var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-e-tongue-mid { animation: am-e-tongue-mid var(--mouth-dur) cubic-bezier(0.22, 1, 0.36, 1) var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-e-jaw-base { animation: am-e-jaw-base var(--mouth-dur) cubic-bezier(0.22, 1, 0.36, 1) var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-f-upper-teeth { animation: am-f-upper-teeth var(--mouth-dur) ease-in-out var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-f-lower-lip { animation: am-f-lower-lip var(--mouth-dur) ease-in-out var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-g-curve { animation: am-g-curve var(--mouth-dur) ease-in-out var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-g-velar-latch { transform-origin: 100% 50%; animation: am-g-velar-latch var(--mouth-dur) cubic-bezier(0.34, 1.4, 0.64, 1) var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-h-bridge { transform-origin: 0% 50%; animation: am-h-bridge var(--mouth-dur) ease-in-out var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-h-front-wall { animation: am-h-front-wall var(--mouth-dur) ease-in-out var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-i-column { animation: am-i-column var(--mouth-dur) ease-in-out var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-j-scoop { transform-origin: top center; animation: am-j-scoop var(--mouth-dur) cubic-bezier(0.22, 1, 0.36, 1) var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-k-arm-up { transform-origin: 0% 100%; animation: am-k-arm-up var(--mouth-dur) cubic-bezier(0.34, 1.56, 0.64, 1) var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-k-arm-down { transform-origin: 0% 0%; animation: am-k-arm-down var(--mouth-dur) cubic-bezier(0.34, 1.56, 0.64, 1) var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-l-tongue-tip { transform-origin: 0% 50%; animation: am-l-tongue-tip var(--mouth-dur) ease-in-out var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-m-lip-seal-right { animation: am-m-lip-seal-right var(--mouth-dur) ease-in-out var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-m-center-v { animation: am-m-center-v var(--mouth-dur) ease-in-out var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-n-seal { animation: am-n-seal var(--mouth-dur) ease-in-out var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-n-front-wall { animation: am-n-front-wall var(--mouth-dur) ease-in-out var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-o-ring { animation: am-o-ring var(--mouth-dur) ease-in-out var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-p-top-bowl { animation: am-p-top-bowl var(--mouth-dur) cubic-bezier(0.34, 1.56, 0.64, 1) var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-p-jaw-drop { transform-origin: top center; animation: am-p-jaw-drop var(--mouth-dur) cubic-bezier(0.22, 1, 0.36, 1) var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-q-ring { animation: am-q-ring var(--mouth-dur) ease-in-out var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-q-tail { transform-origin: 0% 0%; animation: am-q-tail var(--mouth-dur) cubic-bezier(0.34, 1.56, 0.64, 1) var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-r-curl { transform-origin: 0% 50%; animation: am-r-curl var(--mouth-dur) ease-in-out var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-r-leg { transform-origin: 0% 0%; animation: am-r-leg var(--mouth-dur) cubic-bezier(0.22, 1, 0.36, 1) var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-s-blade { animation: am-s-blade var(--mouth-dur) ease-in-out var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-t-roof { animation: am-t-roof var(--mouth-dur) ease-in-out var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-t-release { transform-origin: top center; animation: am-t-release var(--mouth-dur) cubic-bezier(0.34, 1.56, 0.64, 1) var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-u-trough { animation: am-u-trough var(--mouth-dur) ease-in-out var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-u-lip-exit { animation: am-u-lip-exit var(--mouth-dur) ease-in-out var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-v-left { transform-origin: bottom right; animation: am-v-left var(--mouth-dur) ease-in-out var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-v-right { transform-origin: bottom left; animation: am-v-right var(--mouth-dur) ease-in-out var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-w-lips { animation: am-w-lips var(--mouth-dur) cubic-bezier(0.34, 1.4, 0.64, 1) var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-x-arm-1 { animation: am-x-arm-1 var(--mouth-dur) cubic-bezier(0.34, 1.45, 0.64, 1) var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-x-arm-2 { animation: am-x-arm-2 var(--mouth-dur) cubic-bezier(0.34, 1.45, 0.64, 1) var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-y-stem { animation: am-y-stem var(--mouth-dur) ease-in-out var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-y-fork { transform-origin: bottom center; animation: am-y-fork var(--mouth-dur) ease-in-out var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-z-frame { animation: am-z-frame var(--mouth-dur) ease-in-out var(--mouth-iter); }
+.mouth-stage[data-playing="true"] .am-z-blade { animation: am-z-blade var(--mouth-dur) ease-in-out var(--mouth-iter); }
+
+.mouth-stage[data-playing="true"] .am-airflow-stream {
+  stroke-dasharray: 28;
+  animation: am-airflow-stream var(--mouth-dur) ease-out var(--mouth-iter);
+}
+.mouth-stage[data-playing="true"] .am-expulsion-arc {
+  animation: am-expulsion-arc var(--mouth-dur) ease-out var(--mouth-iter);
+}
+.mouth-stage[data-playing="true"] .am-nasal-up {
+  animation: am-nasal-up var(--mouth-dur) ease-out var(--mouth-iter);
+}
+
+/* Reduced motion override & OS preference */
+.mouth-stage[data-reduced-motion="true"] .mouth-part,
+.mouth-stage[data-reduced-motion="true"] .am-airflow-stream,
+.mouth-stage[data-reduced-motion="true"] .am-expulsion-arc,
+.mouth-stage[data-reduced-motion="true"] .am-nasal-up {
+  animation: none !important;
+  transform: none !important;
+}
+
+.mouth-stage[data-reduced-motion="true"] .am-airflow-stream,
+.mouth-stage[data-reduced-motion="true"] .am-expulsion-arc,
+.mouth-stage[data-reduced-motion="true"] .am-nasal-up {
+  opacity: 0.35 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mouth-stage .mouth-part,
+  .mouth-stage .am-airflow-stream,
+  .mouth-stage .am-expulsion-arc,
+  .mouth-stage .am-nasal-up {
+    animation: none !important;
+    transform: none !important;
+  }
+}

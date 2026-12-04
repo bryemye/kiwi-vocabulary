@@ -26,7 +26,9 @@ export default function AdminReviewBar({
   onUpdateWordReview,
   onUpdateWord,
   onCreateRoot,
-  onUpdateRoot
+  onUpdateRoot,
+  onOpenRootsQA = null,
+  onOpenAlphabetQA = null,
 }) {
   const [exportNotice, setExportNotice] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -144,6 +146,19 @@ export default function AdminReviewBar({
                   {historyEventCount}
                 </span>
               </button>
+
+              {/* Staff QA Prototype Gallery Shortcut */}
+              {onOpenRootsQA && (
+                <button
+                  type="button"
+                  onClick={onOpenRootsQA}
+                  className="hidden md:inline-flex items-center space-x-1 px-2 py-1 bg-white/10 hover:bg-white/20 text-white font-bold uppercase transition border border-white/50 text-[10px]"
+                  title="Open Root Kinetic Animation QA Gallery (226)"
+                >
+                  <Sparkles className="w-3 h-3 text-[#7BB33B]" />
+                  <span>Roots QA</span>
+                </button>
+              )}
 
               {/* Export Updated Lexicon JSON button */}
               <button

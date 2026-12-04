@@ -37,6 +37,8 @@ import EditorialReviewModal from './EditorialReviewModal';
 import DashboardView from './DashboardView';
 import PathwayToggle from './PathwayToggle';
 import OriginFilterControl from './OriginFilterControl';
+import RootKineticStage from './RootKineticStage';
+import { hasRootAnimation } from '../data/rootAnimations';
 import {
   getStoredPathway,
   setStoredPathway,
@@ -1353,7 +1355,7 @@ export default function VocabView({
           <div className="bg-white border-2 border-[#111410] shadow-[3px_3px_0px_0px_#111410] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
               {/* Morpheme Type Switcher (Roots / Prefixes / Suffixes) */}
-              <div className="flex items-center space-x-1 font-mono text-xs">
+              <div className="flex flex-wrap items-center gap-1 font-mono text-xs">
                 {[
                   { key: 'ROOT', label: 'ROOTS', count: filteredExplorerRoots.length },
                   { key: 'PREFIX', label: 'PREFIXES', count: filteredExplorerPrefixes.length },
@@ -1819,6 +1821,19 @@ export default function VocabView({
                                   </span>
                                 </div>
                               </div>
+
+                              {/* Kinetic Root Animation Preview (plays on hover or click) */}
+                              {hasRootAnimation(root.morpheme) && (
+                                <div className="mb-3">
+                                  <RootKineticStage
+                                    morpheme={root.morpheme}
+                                    size="sm"
+                                    trigger="hover"
+                                    fullWidth={true}
+                                    showCaption={false}
+                                  />
+                                </div>
+                              )}
 
                               {/* Core Meaning & Key */}
                               <div className="space-y-2 mb-4">

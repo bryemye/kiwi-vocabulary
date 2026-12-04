@@ -19,6 +19,8 @@ import {
   EyeOff
 } from 'lucide-react';
 import { getMatchingTargetMorphemes, getWordRoots } from '../services/studySessionService';
+import RootKineticStage from './RootKineticStage';
+import { hasRootAnimation } from '../data/rootAnimations';
 
 export default function StudyDeck({
   sessionDeck = [],
@@ -56,6 +58,7 @@ export default function StudyDeck({
   // Confirmation dialog state for backing out of an active session
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
+  const [flipPlayNonce, setFlipPlayNonce] = useState(0);
 
   // Touch Swipe Gesture State
   const cardSwipeRef = useRef(null);
@@ -123,6 +126,12 @@ export default function StudyDeck({
   useEffect(() => {
     resetGesture();
   }, [currentIndex, resetGesture]);
+
+  useEffect(() => {
+    if (isFlipped) {
+      setFlipPlayNonce((n) => n + 1);
+    }
+  }, [isFlipped]);
 
   // Attach non-passive touchmove listener so horizontal swipes lock cleanly without browser scroll/edge hijack
   useEffect(() => {
@@ -950,7 +959,7 @@ export default function StudyDeck({
                   WebkitBackfaceVisibility: 'hidden',
                   transform: 'rotateY(180deg)',
                 }}
-                className={`absolute inset-0 w-full h-full bg-white border border-stone-200/90 rounded-3xl shadow-soft-lg hover:shadow-card-glow p-5 sm:p-7 lg:p-8 flex flex-col justify-between overflow-hidden transition-all duration-300 ${
+                className={`absolute inset-0 w-full h-full bg-white border border-stone-200/90 rounded-3xl shadow-soft-lg hover:shadow-card-glow p-5 sm:p-7 lg:p-8 flex flex-col justify-between overflow-y-auto transition-all duration-300 ${
                   isFlipped ? 'pointer-events-auto' : 'pointer-events-none'
                 }`}
               >
@@ -1024,19 +1033,32 @@ export default function StudyDeck({
                           word: currentWord,
                         });
                       }}
-                      className="bg-[#EDF5E5]/60 hover:bg-[#EDF5E5] border border-[#7BB33B]/30 rounded-2xl p-2.5 sm:p-3 text-xs font-sans text-[#2F441E] flex items-center justify-between cursor-pointer transition shadow-soft-xs"
+                      className="bg-[#EDF5E5]/60 hover:bg-[#EDF5E5] border border-[#7BB33B]/30 rounded-2xl p-2.5 sm:p-3 text-xs font-sans text-[#2F441E] flex items-center justify-between gap-3 cursor-pointer transition shadow-soft-xs"
                       title="Click to view root morpheme deep dive"
                     >
-                      <div className="flex items-center space-x-2 truncate">
-                        <span className="font-bold uppercase text-[10px] text-stone-500 font-mono">
-                          {cardRoots.length > 1 ? `Root ${rIdx + 1}:` : 'Root:'}
-                        </span>
-                        <strong className="underline decoration-[#7BB33B] text-xs font-mono font-bold">
-                          [{rootObj.morpheme?.toUpperCase()}]
-                        </strong>
-                        <span className="text-xs text-stone-600 truncate font-serif italic">
-                          "{rootObj.core_meaning}"
-                        </span>
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        {hasRootAnimation(rootObj.morpheme) && (
+                          <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                            <RootKineticStage
+                              morpheme={rootObj.morpheme}
+                              size="sm"
+                              trigger="manual"
+                              externalPlayNonce={isFlipped ? flipPlayNonce : 0}
+                              showCaption={false}
+                            />
+                          </div>
+                        )}
+                        <div className="flex items-center space-x-2 min-w-0 flex-wrap gap-y-0.5">
+                          <span className="font-bold uppercase text-[10px] text-stone-500 font-mono">
+                            {cardRoots.length > 1 ? `Root ${rIdx + 1}:` : 'Root:'}
+                          </span>
+                          <strong className="underline decoration-[#7BB33B] text-xs font-mono font-bold">
+                            [{rootObj.morpheme?.toUpperCase()}]
+                          </strong>
+                          <span className="text-xs text-stone-600 truncate font-serif italic">
+                            "{rootObj.core_meaning}"
+                          </span>
+                        </div>
                       </div>
                       <span className="text-xs font-bold uppercase text-[#7BB33B] shrink-0 ml-2">Explore ↗</span>
                     </div>

@@ -13,6 +13,8 @@ import {
   HelpCircle
 } from 'lucide-react';
 import { getWordRoots } from '../services/studySessionService';
+import RootKineticStage from './RootKineticStage';
+import { hasRootAnimation } from '../data/rootAnimations';
 
 export default function MorphemeDetailView({ 
   morphemeData, 
@@ -158,6 +160,17 @@ export default function MorphemeDetailView({
             <h1 className="text-3xl sm:text-4xl font-extrabold font-sans tracking-tight text-stone-900">
               {title}
             </h1>
+
+            {type === 'root' && hasRootAnimation(morphemeData.root?.morpheme || cleanToken || title) && (
+              <div className="pt-1">
+                <RootKineticStage
+                  morpheme={morphemeData.root?.morpheme || cleanToken || title}
+                  size="hero"
+                  trigger="auto"
+                  showCaption={true}
+                />
+              </div>
+            )}
 
             {meaning && (
               <p className="text-lg font-serif italic text-stone-700">

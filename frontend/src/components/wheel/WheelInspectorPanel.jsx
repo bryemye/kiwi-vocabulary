@@ -1,6 +1,8 @@
 import React from 'react';
 import { ArrowRight, ChevronRight, Sparkles, X } from 'lucide-react';
 import WordPipTrack from '../WordPipTrack';
+import RootKineticStage from '../RootKineticStage';
+import { hasRootAnimation } from '../../data/rootAnimations';
 
 /**
  * WheelInspectorPanel: Quiet contextual side panel for the Harmonic Wheel.
@@ -52,6 +54,16 @@ export default function WheelInspectorPanel({
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {hasRootAnimation(root.morpheme) && (
+          <RootKineticStage
+            morpheme={root.morpheme}
+            size="sm"
+            trigger="auto"
+            fullWidth={true}
+            showCaption={true}
+          />
+        )}
 
         {root.mnemonic && (
           <p className="text-sm text-[#62685E] italic font-serif leading-relaxed bg-[#FAFBF8] rounded-xl p-3.5 border border-[#111410]/10">

@@ -33,6 +33,8 @@ import {
 import VerificationHistoryList from '../components/VerificationHistoryList';
 import { useCelestialTrajectory } from '../context/CelestialTrajectoryContext';
 import PathwayToggle from '../components/PathwayToggle';
+import RootKineticStage from '../components/RootKineticStage';
+import { hasRootAnimation } from '../data/rootAnimations';
 import {
   getStoredPathway,
   setStoredPathway,
@@ -2968,6 +2970,17 @@ export default function VocabGraphView({
                     "{selectedNode.core_meaning}"
                   </p>
                 </div>
+
+                {/* Kinetic Root Animation Stage */}
+                {hasRootAnimation(selectedNode.morpheme) && (
+                  <RootKineticStage
+                    morpheme={selectedNode.morpheme}
+                    size="sm"
+                    trigger="auto"
+                    fullWidth={true}
+                    showCaption={true}
+                  />
+                )}
 
                 {/* Mnemonic Aid */}
                 {selectedNode.mnemonic && (

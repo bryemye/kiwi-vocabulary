@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Navbar from './components/Navbar';
 import VocabView from './components/VocabView';
 import PoemsView from './components/PoemsView';
+import RootAnimationPrototypeGallery from './components/RootAnimationPrototypeGallery';
+import AlphabetMouthPrototypeGallery from './components/AlphabetMouthPrototypeGallery';
 import AdminReviewBar from './components/AdminReviewBar';
 import CelestialTrajectoryRibbon from './components/CelestialTrajectoryRibbon';
 import CelestialFlightLogModal from './components/CelestialFlightLogModal';
@@ -42,6 +44,8 @@ export default function App() {
     if (typeof window === 'undefined') return 'study';
     const hash = (window.location.hash || '').toLowerCase();
     const path = (window.location.pathname || '').toLowerCase();
+    if (hash.includes('alphabet-mouths') || path.includes('alphabet-mouths')) return 'alphabet-mouths';
+    if (hash.includes('root-animations') || path.includes('root-animations')) return 'root-animations';
     if (hash.includes('poems') || path.includes('poems')) return 'poems';
     if (hash.includes('graph') || path.includes('graph')) return 'graph';
     if (hash.includes('explorer') || path.includes('explorer')) return 'explorer';
@@ -53,6 +57,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState(getTabFromUrl);
   const [activeApp, setActiveApp] = useState(() => {
     const tab = getTabFromUrl();
+    if (tab === 'alphabet-mouths') return 'alphabet-mouths';
+    if (tab === 'root-animations') return 'root-animations';
     if (tab === 'poems') return 'poems';
     if (tab === 'graph') return 'graph';
     if (tab === 'explorer') return 'explorer';
@@ -232,6 +238,7 @@ export default function App() {
   const [isAdminMode, setIsAdminMode] = useState(getStoredAdminMode);
   const isStaffUser = Boolean(user?.is_staff);
   const effectiveAdminMode = isStaffUser && isAdminMode;
+  const canAccessPrototypes = Boolean(isStaffUser || import.meta.env.DEV);
 
   const handleToggleAdminMode = useCallback(() => {
     if (!isStaffUser) return;
@@ -387,7 +394,11 @@ export default function App() {
     const handleLocationChange = () => {
       const tab = getTabFromUrl();
       setActiveTab(tab);
-      if (tab === 'poems') {
+      if (tab === 'alphabet-mouths') {
+        setActiveApp('alphabet-mouths');
+      } else if (tab === 'root-animations') {
+        setActiveApp('root-animations');
+      } else if (tab === 'poems') {
         setActiveApp('poems');
       } else if (tab === 'graph') {
         setActiveApp('graph');
@@ -410,7 +421,13 @@ export default function App() {
   useEffect(() => {
     try {
       const fullPath = (window.location.pathname + window.location.hash + window.location.search).toLowerCase();
-      if (fullPath.includes('poems')) {
+      if (fullPath.includes('alphabet-mouths')) {
+        setActiveApp('alphabet-mouths');
+        setActiveTab('alphabet-mouths');
+      } else if (fullPath.includes('root-animations')) {
+        setActiveApp('root-animations');
+        setActiveTab('root-animations');
+      } else if (fullPath.includes('poems')) {
         setActiveApp('poems');
         setActiveTab('poems');
       } else if (fullPath.includes('math') || fullPath.includes('reading')) {
@@ -604,7 +621,17 @@ export default function App() {
       setVocabNavNonce((n) => n + 1);
     }
     setActiveTab(tab);
-    if (tab === 'poems') {
+    if (tab === 'alphabet-mouths') {
+      setActiveApp('alphabet-mouths');
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, '#alphabet-mouths');
+      }
+    } else if (tab === 'root-animations') {
+      setActiveApp('root-animations');
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, '#root-animations');
+      }
+    } else if (tab === 'poems') {
       setActiveApp('poems');
       if (window.history && window.history.pushState) {
         window.history.pushState({}, document.title, '/poems');
@@ -733,6 +760,38 @@ export default function App() {
     }
   };
 
+  // Redirect non-staff production users away from gated prototype QA galleries
+  useEffect(() => {
+    if (loading || canAccessPrototypes) return;
+    if (activeApp === 'alphabet-mouths' || activeApp === 'root-animations') {
+      setActiveApp('explorer');
+      setActiveTab('explorer');
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, '#explorer');
+      }
+    }
+  }, [loading, canAccessPrototypes, activeApp]);
+
+  // Dedicated Alphabet Mouth Diagram Prototype Gallery (#alphabet-mouths, staff/dev only)
+  if (canAccessPrototypes && activeApp === 'alphabet-mouths') {
+    return (
+      <AlphabetMouthPrototypeGallery
+        onBack={() => handleNavigateTab('explorer')}
+        onOpenRootsGallery={() => handleNavigateTab('root-animations')}
+      />
+    );
+  }
+
+  // Dedicated Root Kinetic Animation Prototype Gallery (#root-animations, staff/dev only)
+  if (canAccessPrototypes && activeApp === 'root-animations') {
+    return (
+      <RootAnimationPrototypeGallery
+        onBack={() => handleNavigateTab('explorer')}
+        onOpenAlphabetGallery={() => handleNavigateTab('alphabet-mouths')}
+      />
+    );
+  }
+
   // Dedicated Cinematic Poetry Engine Route (/poems)
   if (activeApp === 'poems') {
     return (
@@ -779,6 +838,8 @@ export default function App() {
         onUpdateWord={handleUpdateWord}
         onCreateRoot={handleCreateRoot}
         onUpdateRoot={handleUpdateRoot}
+        onOpenRootsQA={() => handleNavigateTab('root-animations')}
+        onOpenAlphabetQA={() => handleNavigateTab('alphabet-mouths')}
       />
 
       {/* Error notification banner if API is unreachable */}
