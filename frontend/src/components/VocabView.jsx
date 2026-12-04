@@ -8,7 +8,6 @@ import {
   Sparkles,
   BookMarked,
   Layers,
-  Filter,
   CheckCircle,
   HelpCircle,
   Search,
@@ -323,11 +322,6 @@ export default function VocabView({
     return publishedRoots.filter(r => matchesOriginFilter(r.language, selectedLanguage));
   }, [publishedRoots, selectedLanguage]);
 
-  // Grouped roots for the Root select in Study tab (grouped by active pathway)
-  const groupedRootsForSelect = useMemo(() => {
-    return groupRootsByPathway(availableRoots, learningPathway);
-  }, [availableRoots, learningPathway]);
-
   // Filtered roots for Explorer view
   const filteredExplorerRoots = useMemo(() => {
     return availableRoots.filter((root) => {
@@ -372,80 +366,89 @@ export default function VocabView({
   }, [filteredExplorerRoots, learningPathway]);
 
   const handleLanguageChange = (lang) => {
-    hasInitializedFromPreloadedRef.current = false;
     setSelectedLanguage(lang);
-    if (selectedRootId !== 'ALL' && !String(selectedRootId).startsWith('prefix:') && !String(selectedRootId).startsWith('suffix:')) {
-      const rootBelongs = roots.find(r => r.id === Number(selectedRootId) && matchesOriginFilter(r.language, lang));
-      if (!rootBelongs) {
-        setSelectedRootId('ALL');
-      }
-    }
   };
 
-  // Build filtered master list (supporting multi-root, prefix, and suffix filtering)
+  // Build study word pool (respects initialRootId when targeted, independent of Explorer filters)
   const filteredWords = useMemo(() => {
+    if (selectedRootId === 'ALL') return publishedWords;
     return publishedWords.filter((w) => {
-      const wRoots = getWordRoots(w);
-      if (selectedLanguage !== 'ALL') {
-        const rootLangs = wRoots.length > 0
-          ? wRoots.map((r) => r.language).filter(Boolean)
-          : [publishedRoots.find(r => r.id === w.root)?.language].filter(Boolean);
-        if (!rootLangs.some((lang) => matchesOriginFilter(lang, selectedLanguage))) {
-          return false;
-        }
+      if (String(selectedRootId).startsWith('prefix:')) {
+        const pToken = String(selectedRootId).slice(7);
+        return wordMatchesPrefix(w, pToken);
       }
-      if (selectedRootId !== 'ALL') {
-        if (String(selectedRootId).startsWith('prefix:')) {
-          const pToken = String(selectedRootId).slice(7);
-          if (!wordMatchesPrefix(w, pToken)) return false;
-        } else if (String(selectedRootId).startsWith('suffix:')) {
-          const sToken = String(selectedRootId).slice(7);
-          if (!wordMatchesSuffix(w, sToken)) return false;
-        } else if (!wordHasRootId(w, selectedRootId)) {
-          return false;
-        }
+      if (String(selectedRootId).startsWith('suffix:')) {
+        const sToken = String(selectedRootId).slice(7);
+        return wordMatchesSuffix(w, sToken);
       }
-      if (searchTerm.trim()) {
-        const query = searchTerm.toLowerCase();
-        const wordMatch = w.word.toLowerCase().includes(query);
-        const defMatch = w.definition.toLowerCase().includes(query);
-        const rootMatch = wRoots.some((r) => r.morpheme?.toLowerCase().includes(query));
-        const prefixMatch = w.prefix && w.prefix.toLowerCase().includes(query);
-        const suffixMatch = w.suffix && w.suffix.toLowerCase().includes(query);
-        if (!wordMatch && !defMatch && !rootMatch && !prefixMatch && !suffixMatch) {
-          return false;
-        }
-      }
-      return true;
+      return wordHasRootId(w, selectedRootId);
     });
-  }, [publishedWords, selectedLanguage, selectedRootId, searchTerm, publishedRoots]);
+  }, [publishedWords, selectedRootId]);
 
-  // Initialize or re-shuffle session deck (15-word slice with morpheme variety)
-  const initializeSession = useCallback((advanceRound = false) => {
-    if (subsetPracticeInfo || subsetPracticeInfoRef.current) return; // Preserve active targeted subset session
-
+  const dealStudyDeck = useCallback(({ advanceRound = false, excludeWordIds = null, syncGuest = false } = {}) => {
     if (filteredWords.length === 0) {
       setSessionDeck([]);
       setCurrentIndex(0);
+      setIsFlipped(false);
       setIsSessionComplete(false);
       return;
     }
 
-    const shuffled = [...filteredWords].sort(() => 0.5 - Math.random());
-    const slice = shuffled.slice(0, SESSION_SIZE);
+    let slice;
+    if (excludeWordIds && excludeWordIds.size > 0 && filteredWords.length > SESSION_SIZE) {
+      const freshPool = filteredWords.filter((w) => !excludeWordIds.has(w.id));
+      if (freshPool.length >= SESSION_SIZE) {
+        slice = [...freshPool].sort(() => 0.5 - Math.random()).slice(0, SESSION_SIZE);
+      } else {
+        const remainderPool = filteredWords
+          .filter((w) => excludeWordIds.has(w.id))
+          .sort(() => 0.5 - Math.random());
+        slice = [...freshPool, ...remainderPool].slice(0, SESSION_SIZE);
+      }
+    } else {
+      slice = [...filteredWords].sort(() => 0.5 - Math.random()).slice(0, SESSION_SIZE);
+    }
+
     const variedDeck = shuffleWithMorphemeVariety(slice);
+    const resetStats = { correct: 0, total: 0 };
 
     setSessionDeck(variedDeck);
     setCurrentIndex(0);
     setIsFlipped(false);
+    setFeedback(null);
     setCardStartTime(Date.now());
     setIsSessionComplete(false);
-    setRoundStats({ correct: 0, total: 0 });
+    setRoundStats(resetStats);
 
     if (advanceRound) {
-      setSessionRound(prev => prev + 1);
+      setSessionRound((prev) => prev + 1);
     }
-  }, [filteredWords, subsetPracticeInfo]);
+
+    if (syncGuest && isGuestMode && onSaveGuestSession) {
+      onSaveGuestSession({
+        currentIndex: 0,
+        roundStats: resetStats,
+        isSessionComplete: false,
+        deck: variedDeck,
+      });
+    }
+  }, [filteredWords, isGuestMode, onSaveGuestSession]);
+
+  // Initialize or re-shuffle session deck (15-word slice with morpheme variety)
+  const initializeSession = useCallback((advanceRound = false) => {
+    if (subsetPracticeInfo || subsetPracticeInfoRef.current) return; // Preserve active targeted subset session
+    dealStudyDeck({ advanceRound });
+  }, [dealStudyDeck, subsetPracticeInfo]);
+
+  // Deal a fresh 15-card study deck (avoiding current deck cards when possible)
+  const handleNextDeck = useCallback(() => {
+    if (submitting) return;
+    hasInitializedFromPreloadedRef.current = false;
+    subsetPracticeInfoRef.current = null;
+    setSubsetPracticeInfo(null);
+    const currentIds = new Set(sessionDeck.map((w) => w.id));
+    dealStudyDeck({ advanceRound: true, excludeWordIds: currentIds, syncGuest: true });
+  }, [submitting, sessionDeck, dealStudyDeck]);
 
   // Build standardized morpheme detail payload (for interactive opening & trajectory restore)
   const buildMorphemeViewData = useCallback(({ type = 'root', raw = '', root = null, word = null, sourceTabOverride = null }) => {
@@ -663,20 +666,8 @@ export default function VocabView({
   const handleClearSubsetPractice = useCallback(() => {
     subsetPracticeInfoRef.current = null;
     setSubsetPracticeInfo(null);
-    if (filteredWords.length === 0) {
-      setSessionDeck([]);
-      setCurrentIndex(0);
-      setIsSessionComplete(false);
-      return;
-    }
-    const shuffled = [...filteredWords].sort(() => 0.5 - Math.random());
-    setSessionDeck(shuffleWithMorphemeVariety(shuffled.slice(0, SESSION_SIZE)));
-    setCurrentIndex(0);
-    setIsFlipped(false);
-    setCardStartTime(Date.now());
-    setIsSessionComplete(false);
-    setRoundStats({ correct: 0, total: 0 });
-  }, [filteredWords]);
+    dealStudyDeck({ syncGuest: true });
+  }, [dealStudyDeck]);
 
   const activateWordFocus = useCallback((wordItem) => {
     if (!wordItem) return;
@@ -1173,92 +1164,28 @@ export default function VocabView({
       {subTab === 'study' && (
         <div className="max-w-4xl mx-auto space-y-4">
 
-          {/* FILTER & CUSTOM SESSION TOOLBAR */}
+          {/* STUDY DECK TOOLBAR */}
           <div className="bg-white/95 backdrop-blur-md border border-stone-200/90 rounded-2xl p-3 sm:p-4 shadow-soft-xs">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              {/* Left: Dual Learning Pathway Segmented Control & Origin Filter */}
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                <PathwayToggle
-                  currentPathway={learningPathway}
-                  onPathwayChange={handlePathwayChange}
-                  compact
-                />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {/* Left: Dual Learning Pathway Segmented Control */}
+              <PathwayToggle
+                currentPathway={learningPathway}
+                onPathwayChange={handlePathwayChange}
+                compact
+              />
 
-                <OriginFilterControl
-                  selectedOrigin={selectedLanguage}
-                  onChange={handleLanguageChange}
-                  roots={roots}
-                  variant="soft"
-                />
-              </div>
-
-              {/* Root Select, Search & Custom Session Trigger */}
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 lg:justify-end">
-                <div className="bg-white border border-stone-200 rounded-xl px-2.5 py-1.5 flex items-center flex-1 sm:flex-none min-w-[150px] shadow-soft-xs focus-within:border-[#7BB33B] focus-within:ring-2 focus-within:ring-[#7BB33B]/20 transition">
-                  <Filter className="w-3.5 h-3.5 text-stone-400 mr-1.5 shrink-0" />
-                  <select
-                    value={selectedRootId}
-                    onChange={(e) => {
-                      hasInitializedFromPreloadedRef.current = false;
-                      setSelectedRootId(e.target.value);
-                    }}
-                    className="bg-transparent text-stone-800 text-xs font-mono font-medium focus:outline-none cursor-pointer w-full max-w-full sm:max-w-[200px] truncate"
-                  >
-                    <option value="ALL">All Morphemes ({availableRoots.length} roots)</option>
-                    {groupedRootsForSelect.map((group) => {
-                      if (group.roots.length === 0) return null;
-                      return (
-                        <optgroup
-                          key={group.id}
-                          label={`${group.icon} ${group.name} (${group.roots.length})`}
-                        >
-                          {group.roots.map((root) => (
-                            <option key={root.id} value={root.id}>
-                              [{root.morpheme.toUpperCase()}] {root.core_meaning}
-                            </option>
-                          ))}
-                        </optgroup>
-                      );
-                    })}
-                    {prefixMorphemes.length > 0 && (
-                      <optgroup label={`🧩 Prefixes (${prefixMorphemes.slice(0, 15).length})`}>
-                        {prefixMorphemes.slice(0, 15).map((p) => (
-                          <option key={p.id} value={`prefix:${p.cleanToken}`}>
-                            Prefix {p.cleanToken} ({p.wordCount} words)
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                    {suffixMorphemes.length > 0 && (
-                      <optgroup label={`🏷️ Suffixes (${suffixMorphemes.slice(0, 15).length})`}>
-                        {suffixMorphemes.slice(0, 15).map((s) => (
-                          <option key={s.id} value={`suffix:${s.cleanToken}`}>
-                            Suffix {s.cleanToken} ({s.wordCount} words)
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                  </select>
-                </div>
-
-                <div className="relative flex-1 sm:max-w-[160px] min-w-[120px]">
-                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-stone-400" />
-                  <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Search words..."
-                    className="w-full bg-white text-stone-800 font-mono text-xs pl-8 pr-7 py-1.5 border border-stone-200 rounded-xl shadow-soft-xs focus:outline-none focus:border-[#7BB33B] focus:ring-2 focus:ring-[#7BB33B]/20 transition placeholder:text-stone-400"
-                  />
-                  {searchTerm && (
-                    <button
-                      onClick={() => setSearchTerm('')}
-                      className="absolute right-2 top-2 text-stone-400 hover:text-stone-700"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+              {/* Right: Next Deck & Custom Deck Actions */}
+              <div className="flex items-center gap-2 ml-auto">
+                <button
+                  type="button"
+                  onClick={handleNextDeck}
+                  disabled={submitting}
+                  className="flex items-center justify-center space-x-1.5 px-3.5 py-1.5 bg-white hover:bg-stone-50 text-stone-700 font-sans font-bold text-xs rounded-xl border border-stone-200 shadow-soft-xs hover:shadow-soft-sm transition-all shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  title="Load a fresh 15-card study deck"
+                >
+                  <span>Next Deck</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
 
                 {/* Primary Launcher Button: Custom Practice Session */}
                 <button
@@ -1274,7 +1201,7 @@ export default function VocabView({
                       handleOpenCustomSession([]);
                     }
                   }}
-                  className="flex items-center justify-center space-x-1.5 px-3.5 py-1.5 bg-[#7BB33B] hover:bg-[#6FA334] text-white font-sans font-bold text-xs rounded-xl shadow-soft-xs hover:shadow-soft-sm transition-all shrink-0"
+                  className="flex items-center justify-center space-x-1.5 px-3.5 py-1.5 bg-[#7BB33B] hover:bg-[#6FA334] text-white font-sans font-bold text-xs rounded-xl shadow-soft-xs hover:shadow-soft-sm transition-all shrink-0 cursor-pointer"
                   title="Configure custom 15-card practice session"
                 >
                   <Sliders className="w-3.5 h-3.5" />
@@ -1306,7 +1233,7 @@ export default function VocabView({
             isGuestMode={isGuestMode}
             dailyDateFormatted={dailyDateFormatted}
             onOpenAuth={onOpenAuth}
-            onNextRound={() => initializeSession(true)}
+            onNextRound={handleNextDeck}
             onRestartSession={() => {
               setCurrentIndex(0);
               setIsFlipped(false);
