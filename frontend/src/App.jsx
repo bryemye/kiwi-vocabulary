@@ -5,9 +5,6 @@ import PoemsView from './components/PoemsView';
 import RootAnimationPrototypeGallery from './components/RootAnimationPrototypeGallery';
 import AlphabetMouthPrototypeGallery from './components/AlphabetMouthPrototypeGallery';
 import AdminReviewBar from './components/AdminReviewBar';
-import CelestialTrajectoryRibbon from './components/CelestialTrajectoryRibbon';
-import CelestialFlightLogModal from './components/CelestialFlightLogModal';
-import { useCelestialTrajectory } from './context/CelestialTrajectoryContext';
 // Dormant standalone module imports preserved for future activation
 import MathView from './components/MathView';
 import ReadingView from './components/ReadingView';
@@ -97,142 +94,8 @@ export default function App() {
     }
   });
 
-  // Celestial History & Fast Travel Restorations
-  const [externalMorphemeView, setExternalMorphemeView] = useState(null);
   const [practiceSetupTarget, setPracticeSetupTarget] = useState(null);
   const [vocabNavNonce, setVocabNavNonce] = useState(0);
-  const [initialPoemId, setInitialPoemId] = useState(null);
-  const [poemRestoreTarget, setPoemRestoreTarget] = useState(null);
-  const [trajectoryRestoreTarget, setTrajectoryRestoreTarget] = useState(null);
-  const { recordWaypoint, registerNavigator, setIsFlightLogOpen } = useCelestialTrajectory();
-
-  // Register master fast-travel navigator
-  useEffect(() => {
-    registerNavigator((state, waypoint) => {
-      if (!state) return;
-
-      if (state.app === 'poems') {
-        if (state.poemId) {
-          setInitialPoemId(state.poemId);
-          setPoemRestoreTarget({ poemId: state.poemId, nonce: Date.now() + Math.random() });
-        } else {
-          setPoemRestoreTarget(null);
-        }
-        setActiveApp('poems');
-        setActiveTab('poems');
-        if (window.history && window.history.pushState) {
-          window.history.pushState({}, document.title, '/poems');
-        }
-      } else if (state.app === 'platform') {
-        setExternalMorphemeView(null);
-        setTrajectoryRestoreTarget(null);
-        setActiveApp('platform');
-      } else {
-        const targetTab = state.tab || 'study';
-        setActiveTab(targetTab);
-        if (targetTab === 'graph') {
-          setActiveApp('graph');
-        } else if (targetTab === 'explorer') {
-          setActiveApp('explorer');
-        } else {
-          setActiveApp('vocab');
-        }
-
-        if (window.history && window.history.replaceState) {
-          window.history.replaceState({}, document.title, `#${targetTab}`);
-        }
-
-        if (state.morphemeData) {
-          setExternalMorphemeView(state.morphemeData);
-        } else {
-          setExternalMorphemeView(null);
-        }
-
-        setTrajectoryRestoreTarget({
-          ...state,
-          tab: targetTab,
-          waypointType: waypoint?.type,
-          nonce: Date.now() + Math.random(),
-        });
-      }
-    });
-  }, [registerNavigator]);
-
-  // Global hotkey 'H' to toggle Celestial Flight Log
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-      if (e.key === 'h' || e.key === 'H') {
-        setIsFlightLogOpen((prev) => !prev);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [setIsFlightLogOpen]);
-
-  // Record top-level navigation changes into Celestial Trajectory
-  useEffect(() => {
-    if (activeApp === 'platform') {
-      recordWaypoint({
-        type: 'SECTOR',
-        title: 'BASE COMMAND',
-        subtitle: 'PLATFORM DASHBOARD & GLOBAL TELEMETRY',
-        system: 'Platform Command Core',
-        depth: 0,
-        state: { app: 'platform' },
-      });
-    } else if (activeApp === 'poems') {
-      recordWaypoint({
-        type: 'ANOMALY',
-        title: 'POETRY CINEMA',
-        subtitle: 'CINEMATIC TEXT RUNNER',
-        system: 'Poetry Cinema',
-        depth: 1,
-        state: { app: 'poems' },
-      });
-    } else if (
-      (activeApp === 'vocab' || activeApp === 'explorer' || activeApp === 'graph') &&
-      !externalMorphemeView
-    ) {
-      if (activeTab === 'study') {
-        recordWaypoint({
-          type: 'STAR_SYSTEM',
-          title: 'STUDY DECK',
-          subtitle: 'SPACED REPETITION FLASHCARDS',
-          system: 'Vocab Mastery',
-          depth: 1,
-          state: { app: 'vocab', tab: 'study' },
-        });
-      } else if (activeTab === 'explorer') {
-        recordWaypoint({
-          type: 'STAR_SYSTEM',
-          title: 'ARCHIVE EXPLORER',
-          subtitle: 'ROOT & MORPHEME DICTIONARY',
-          system: 'Vocab Mastery',
-          depth: 1,
-          state: { app: 'vocab', tab: 'explorer' },
-        });
-      } else if (activeTab === 'graph') {
-        recordWaypoint({
-          type: 'STAR_SYSTEM',
-          title: 'ROOT GRAPH',
-          subtitle: 'LATIN & GREEK ETYMOLOGY GRAPH',
-          system: 'Vocab Mastery',
-          depth: 1,
-          state: { app: 'vocab', tab: 'graph' },
-        });
-      } else if (activeTab === 'progress') {
-        recordWaypoint({
-          type: 'STAR_SYSTEM',
-          title: 'PROGRESS TELEMETRY',
-          subtitle: 'ACCURACY & MASTERY TELEMETRY',
-          system: 'Vocab Mastery',
-          depth: 1,
-          state: { app: 'vocab', tab: 'progress' },
-        });
-      }
-    }
-  }, [activeApp, activeTab, externalMorphemeView, recordWaypoint]);
 
   // Editorial Reviewer / Admin Mode State (Restricted to Staff/Admin Users)
   const [isAdminMode, setIsAdminMode] = useState(getStoredAdminMode);
@@ -614,8 +477,6 @@ export default function App() {
 
   // Safe navigation handler enforcing Kiwi Views
   const handleNavigateTab = (tab, options = {}) => {
-    setExternalMorphemeView(null);
-    setTrajectoryRestoreTarget(null);
     if (!options.preservePracticeSetup) {
       setPracticeSetupTarget(null);
       setVocabNavNonce((n) => n + 1);
@@ -796,13 +657,9 @@ export default function App() {
   if (activeApp === 'poems') {
     return (
       <div className="min-h-screen bg-black flex flex-col font-sans">
-        <CelestialTrajectoryRibbon />
-        <CelestialFlightLogModal />
         <div className="flex-1 flex flex-col">
           <PoemsView
             onNavigateHome={() => handleNavigateApp('vocab')}
-            initialPoemId={initialPoemId}
-            poemRestoreTarget={poemRestoreTarget}
           />
         </div>
       </div>
@@ -824,9 +681,6 @@ export default function App() {
         onToggleAdminMode={isStaffUser ? handleToggleAdminMode : null}
         isGuestMode={isGuestMode && !user}
       />
-
-      {/* Celestial Trajectory & Orbital Telemetry Navigation Bar */}
-      <CelestialTrajectoryRibbon />
 
       {/* Editorial / Admin Review Mode Status Toolbar (Visible only when staff user enables it) */}
       <AdminReviewBar
@@ -907,9 +761,6 @@ export default function App() {
             onUpdateWord={handleUpdateWord}
             onCreateRoot={handleCreateRoot}
             onUpdateRoot={handleUpdateRoot}
-            externalMorphemeView={externalMorphemeView}
-            onClearExternalMorphemeView={() => setExternalMorphemeView(null)}
-            trajectoryRestoreTarget={trajectoryRestoreTarget}
             initialPracticeSetup={practiceSetupTarget}
             onClearInitialPracticeSetup={() => setPracticeSetupTarget(null)}
             navResetNonce={vocabNavNonce}
@@ -922,9 +773,6 @@ export default function App() {
           />
         )}
       </main>
-
-      {/* Celestial Flight Log & Cartography Modal */}
-      <CelestialFlightLogModal />
 
       {/* Clean Editorial Footer */}
       <footer className="border-t border-stone-200 bg-white/80 py-8 text-center text-xs font-sans text-stone-500">

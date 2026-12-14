@@ -31,7 +31,6 @@ import {
   normalizeHistoryEntries
 } from '../services/editorialService';
 import VerificationHistoryList from '../components/VerificationHistoryList';
-import { useCelestialTrajectory } from '../context/CelestialTrajectoryContext';
 import PathwayToggle from '../components/PathwayToggle';
 import RootKineticStage from '../components/RootKineticStage';
 import { hasRootAnimation } from '../data/rootAnimations';
@@ -707,8 +706,7 @@ export default function VocabGraphView({
   isAdminMode = false,
   onUpdateWordReview,
   onUpdateWord,
-  onOpenMorpheme,
-  trajectoryRestoreTarget = null
+  onOpenMorpheme
 }) {
   // Data States
   const [rootsData, setRootsData] = useState(() => mergeReviewsIntoRoots(initialRoots));
@@ -1032,31 +1030,10 @@ export default function VocabGraphView({
   // Ambient background particles
   const ambientParticlesRef = useRef(createAmbientParticles());
 
-  // Celestial Trajectory History Tracking
-  const { recordWaypoint } = useCelestialTrajectory();
-
   // Mini-Flashcard Study Modal State
   const [studyWordModal, setStudyWordModal] = useState(null);
   const [flashcardFlipped, setFlashcardFlipped] = useState(false);
   const [cardStartTime, setCardStartTime] = useState(Date.now());
-
-  // Record Specimen Node when mini study modal is opened
-  useEffect(() => {
-    if (studyWordModal) {
-      recordWaypoint({
-        type: 'SATELLITE',
-        title: studyWordModal.word?.toUpperCase() || 'SPECIMEN',
-        subtitle: studyWordModal.definition ? `"${studyWordModal.definition.slice(0, 35)}..."` : 'WORD SPECIMEN NODE',
-        system: studyWordModal.root_details?.morpheme ? `Root [${studyWordModal.root_details.morpheme.toUpperCase()}]` : 'Root Graph',
-        depth: 3,
-        state: {
-          app: 'vocab',
-          tab: 'graph',
-          wordName: studyWordModal.word,
-        },
-      });
-    }
-  }, [studyWordModal, recordWaypoint]);
 
   // Camera & Canvas Refs
   const canvasRef = useRef(null);
@@ -2391,45 +2368,6 @@ export default function VocabGraphView({
     setFlashcardFlipped(false);
     setCardStartTime(Date.now());
   }, [selectedNode]);
-
-  const lastRestoredNonceRef = useRef(null);
-
-  useEffect(() => {
-    if (!trajectoryRestoreTarget || trajectoryRestoreTarget.tab !== 'graph') return;
-    if (trajectoryRestoreTarget.nonce && lastRestoredNonceRef.current === trajectoryRestoreTarget.nonce) return;
-
-    if (trajectoryRestoreTarget.wordName) {
-      if (graphData.nodes.length === 0) return;
-      const targetWordLower = trajectoryRestoreTarget.wordName.toLowerCase();
-      const wordNode = graphData.nodes.find(
-        (n) =>
-          n.type === 'word' &&
-          (n.word?.toLowerCase() === targetWordLower || n.data?.word?.toLowerCase() === targetWordLower)
-      );
-      if (wordNode) {
-        lastRestoredNonceRef.current = trajectoryRestoreTarget.nonce;
-        smoothPanToNode(wordNode);
-        handleOpenMiniFlashcard(wordNode.data, wordNode.parentRoot);
-      }
-      return;
-    }
-
-    if (trajectoryRestoreTarget.rootId) {
-      if (graphData.nodes.length === 0) return;
-      const rootNode = graphData.nodes.find(
-        (n) => n.type === 'root' && Number(n.rawId) === Number(trajectoryRestoreTarget.rootId)
-      );
-      if (rootNode) {
-        lastRestoredNonceRef.current = trajectoryRestoreTarget.nonce;
-        setStudyWordModal(null);
-        focusRoot(rootNode);
-      }
-      return;
-    }
-
-    lastRestoredNonceRef.current = trajectoryRestoreTarget.nonce;
-    setStudyWordModal(null);
-  }, [trajectoryRestoreTarget, graphData.nodes, smoothPanToNode, focusRoot, handleOpenMiniFlashcard]);
 
   const handleLogCardAttempt = async (isCorrect) => {
     if (!studyWordModal) return;

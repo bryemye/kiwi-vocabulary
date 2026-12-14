@@ -9,10 +9,8 @@ import {
   Network,
   Menu,
   X,
-  Award,
-  Milestone
+  Award
 } from 'lucide-react';
-import { useCelestialTrajectory } from '../context/CelestialTrajectoryContext';
 
 export default function Navbar({
   activeApp = 'vocab',
@@ -29,12 +27,6 @@ export default function Navbar({
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const switcherRef = useRef(null);
-
-  // Trajectory flight path context for toggle and status
-  const trajectoryContext = useCelestialTrajectory();
-  const isRibbonVisible = trajectoryContext?.isRibbonVisible;
-  const setIsRibbonVisible = trajectoryContext?.setIsRibbonVisible;
-  const trajectory = trajectoryContext?.trajectory || [];
 
   // Close desktop dropdown on outside click
   useEffect(() => {
@@ -180,27 +172,8 @@ export default function Navbar({
             </nav>
           </div>
 
-          {/* Right Section: Trajectory, Auth & Mobile Menu Trigger */}
+          {/* Right Section: Auth & Mobile Menu Trigger */}
           <div className="flex items-center space-x-2 sm:space-x-3">
-            {/* Trajectory Navigation Toggle Pill (Desktop >= lg) */}
-            {setIsRibbonVisible && (
-              <button
-                onClick={() => setIsRibbonVisible(prev => !prev)}
-                title="Toggle Celestial Flight Trajectory Ribbon"
-                className={`hidden lg:flex items-center space-x-1.5 px-2.5 py-1 text-xs font-mono font-medium rounded-xl border transition-all ${
-                  isRibbonVisible
-                    ? 'bg-[#EDF5E5] text-[#2F441E] border-[#7BB33B]/40 shadow-soft-xs'
-                    : 'bg-white hover:bg-stone-50 text-stone-600 border-stone-200/90'
-                }`}
-              >
-                <Milestone className={`w-3.5 h-3.5 ${isRibbonVisible ? 'text-[#7BB33B]' : 'text-stone-400'}`} />
-                <span>Path</span>
-                {trajectory.length > 0 && (
-                  <span className="text-[10px] text-stone-500 font-bold">({trajectory.length})</span>
-                )}
-              </button>
-            )}
-
             {/* Global User Authentication Status (Desktop >= sm) */}
             {user ? (
               <div className="hidden sm:flex items-center space-x-1.5">
@@ -314,26 +287,6 @@ export default function Navbar({
               );
             })}
           </div>
-
-          {/* Mobile Trajectory flight path toggle */}
-          {setIsRibbonVisible && (
-            <div className="pt-2 border-t border-stone-100 flex items-center justify-between px-1">
-              <span className="text-xs font-sans text-stone-600">Trajectory Flight Path</span>
-              <button
-                onClick={() => {
-                  setIsRibbonVisible(prev => !prev);
-                  setIsMobileMenuOpen(false);
-                }}
-                className={`px-3 py-1 text-xs font-mono font-bold rounded-lg border ${
-                  isRibbonVisible
-                    ? 'bg-[#EDF5E5] text-[#2F441E] border-[#7BB33B]/40'
-                    : 'bg-stone-50 text-stone-600 border-stone-200'
-                }`}
-              >
-                {isRibbonVisible ? 'Shown (Tap to Hide)' : 'Hidden (Tap to Show)'}
-              </button>
-            </div>
-          )}
 
           {/* Mobile User & Session Status */}
           {user && (

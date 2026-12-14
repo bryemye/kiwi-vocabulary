@@ -60,7 +60,6 @@ import {
   getWordRoots,
   wordHasRootId
 } from '../services/studySessionService';
-import { useCelestialTrajectory } from '../context/CelestialTrajectoryContext';
 
 const STORAGE_KEY_ROOT_HINTS = 'kiwi_study_show_root_hints';
 
@@ -80,9 +79,6 @@ export default function VocabView({
   onUpdateWord,
   onCreateRoot,
   onUpdateRoot,
-  externalMorphemeView,
-  onClearExternalMorphemeView,
-  trajectoryRestoreTarget = null,
   initialPracticeSetup = null,
   onClearInitialPracticeSetup = null,
   navResetNonce = 0,
@@ -93,8 +89,6 @@ export default function VocabView({
   onSaveGuestSession = null,
   onOpenAuth = null,
 }) {
-  const { recordWaypoint, suppressRecordingBriefly } = useCelestialTrajectory();
-
   // Navigation Sub-tab state
   const [subTab, setSubTab] = useState(initialSubTab);
 
@@ -102,32 +96,26 @@ export default function VocabView({
     const target = propActiveTab || initialSubTab;
     if (target) {
       setSubTab(target);
-      if (!externalMorphemeView) {
-        setActiveMorphemeView(null);
-      }
+      setActiveMorphemeView(null);
     }
-  }, [propActiveTab, initialSubTab, externalMorphemeView]);
+  }, [propActiveTab, initialSubTab]);
 
   const handleSubTabChange = useCallback((newTab) => {
     setSubTab(newTab);
     setActiveMorphemeView(null);
     setPracticeSetupConfig(null);
-    if (onClearExternalMorphemeView) onClearExternalMorphemeView();
     if (onTabChange) {
       onTabChange(newTab);
     } else if (onSubTabChange) {
       onSubTabChange(newTab);
     }
-  }, [onTabChange, onSubTabChange, onClearExternalMorphemeView]);
+  }, [onTabChange, onSubTabChange]);
 
   // Dedicated Morpheme Detail & Subset Practice States
   const [activeMorphemeView, setActiveMorphemeView] = useState(null);
   const [practiceSetupConfig, setPracticeSetupConfig] = useState(null);
   const [subsetPracticeInfo, setSubsetPracticeInfo] = useState(null);
   const subsetPracticeInfoRef = useRef(null);
-  const [highlightedExplorerRootId, setHighlightedExplorerRootId] = useState(null);
-  const explorerRootRefs = useRef({});
-  const lastRestoredNonceRef = useRef(null);
   const lastPracticeSetupNonceRef = useRef(null);
   const lastNavResetNonceRef = useRef(navResetNonce);
 
@@ -141,54 +129,6 @@ export default function VocabView({
   useEffect(() => {
     subsetPracticeInfoRef.current = subsetPracticeInfo;
   }, [subsetPracticeInfo]);
-
-  // Sync externalMorphemeView from celestial trajectory fast-travel
-  useEffect(() => {
-    if (externalMorphemeView !== undefined) {
-      setActiveMorphemeView(externalMorphemeView);
-    }
-  }, [externalMorphemeView]);
-
-  // Record Root Node when a morpheme detail is opened
-  useEffect(() => {
-    if (activeMorphemeView) {
-      const resolvedRootId = activeMorphemeView.rootId || activeMorphemeView.root?.id || null;
-      recordWaypoint({
-        type: 'PRIMARY_STAR',
-        title: activeMorphemeView.title || `[${activeMorphemeView.cleanToken?.toUpperCase()}]`,
-        subtitle: activeMorphemeView.meaning ? `"${activeMorphemeView.meaning.slice(0, 35)}..."` : 'ROOT MORPHEME NODE',
-        system: `${activeMorphemeView.language || 'Core'} Morphemes`,
-        language: activeMorphemeView.language,
-        depth: 2,
-        state: {
-          app: 'vocab',
-          tab: subTab,
-          rootId: resolvedRootId,
-          morphemeType: activeMorphemeView.type || 'root',
-          morphemeData: activeMorphemeView,
-          morphemeToken: activeMorphemeView.cleanToken,
-        },
-      });
-    }
-  }, [activeMorphemeView, recordWaypoint, subTab]);
-
-  // Record Session Node when subset practice is active (word_focus already records a SATELLITE node)
-  useEffect(() => {
-    if (subsetPracticeInfo && subsetPracticeInfo.mode !== 'word_focus') {
-      recordWaypoint({
-        type: 'ANOMALY',
-        title: subsetPracticeInfo.title ? subsetPracticeInfo.title.toUpperCase() : 'SUBSET PRACTICE',
-        subtitle: `${subsetPracticeInfo.count || subsetPracticeInfo.totalCount || 5} Words · Targeted Run`,
-        system: 'Practice Session',
-        depth: 2,
-        state: {
-          app: 'vocab',
-          tab: 'study',
-          subsetPracticeInfo,
-        },
-      });
-    }
-  }, [subsetPracticeInfo, recordWaypoint]);
 
   // Editorial Review Modal State
   const [editingReviewWord, setEditingReviewWord] = useState(null);
@@ -641,10 +581,9 @@ export default function VocabView({
     setRoundStats({ correct: 0, total: 0 });
     setIsSessionComplete(false);
     setPracticeSetupConfig(null);
-    suppressRecordingBriefly();
     handleSubTabChange('study');
     setActiveMorphemeView(null);
-  }, [handleSubTabChange, suppressRecordingBriefly]);
+  }, [handleSubTabChange]);
 
   // Start targeted subset practice (called from MorphemeDetailView launcher)
   const handleStartSubsetPractice = useCallback((subsetWords, subsetTitle, morphemeData) => {
@@ -701,159 +640,9 @@ export default function VocabView({
   // Select a single word to practice from the morpheme word list
   const handleSelectSingleWord = useCallback((wordItem) => {
     if (!wordItem) return;
-    recordWaypoint({
-      type: 'SATELLITE',
-      title: wordItem.word?.toUpperCase() || 'SPECIMEN',
-      subtitle: wordItem.definition ? `"${wordItem.definition.slice(0, 35)}..."` : 'WORD SPECIMEN NODE',
-      system: wordItem.root_details?.morpheme ? `Root [${wordItem.root_details.morpheme.toUpperCase()}]` : 'Vocab Domain',
-      depth: 3,
-      state: {
-        app: 'vocab',
-        tab: 'study',
-        wordName: wordItem.word,
-      },
-    });
-    suppressRecordingBriefly();
     handleSubTabChange('study');
     activateWordFocus(wordItem);
-  }, [recordWaypoint, suppressRecordingBriefly, handleSubTabChange, activateWordFocus]);
-
-  // Restore exact saved page/state when clicking a waypoint in the trajectory ribbon
-  useEffect(() => {
-    if (!trajectoryRestoreTarget) return;
-    if (trajectoryRestoreTarget.nonce && lastRestoredNonceRef.current === trajectoryRestoreTarget.nonce) {
-      return;
-    }
-
-    const targetTab = trajectoryRestoreTarget.tab || 'study';
-    const isMorphemeWaypoint =
-      trajectoryRestoreTarget.waypointType === 'PRIMARY_STAR' ||
-      Boolean(trajectoryRestoreTarget.morphemeData) ||
-      Boolean(trajectoryRestoreTarget.morphemeToken);
-
-    if (isMorphemeWaypoint) {
-      const mData = trajectoryRestoreTarget.morphemeData;
-      const mType = trajectoryRestoreTarget.morphemeType || mData?.type || 'root';
-      const targetRootId = trajectoryRestoreTarget.rootId || mData?.rootId || mData?.root?.id;
-      const targetToken = trajectoryRestoreTarget.morphemeToken || mData?.cleanToken || '';
-
-      if (mType === 'root') {
-        setExplorerMorphemeType('ROOT');
-        if (targetRootId) setHighlightedExplorerRootId(Number(targetRootId));
-      } else if (mType === 'prefix') {
-        setExplorerMorphemeType('PREFIX');
-      } else if (mType === 'suffix') {
-        setExplorerMorphemeType('SUFFIX');
-      }
-
-      // If user was on a root, open Root Explorer with that root selected / MorphemeDetailView
-      const destinationTab = mType === 'root' && targetTab === 'explorer' ? 'explorer' : targetTab;
-      setSubTab(destinationTab);
-
-      if (roots.length > 0 && words.length > 0) {
-        const matchedRoot = targetRootId
-          ? roots.find(r => Number(r.id) === Number(targetRootId))
-          : roots.find(r => r.morpheme?.toLowerCase() === targetToken.toLowerCase());
-        const rebuilt = buildMorphemeViewData({
-          type: mType,
-          raw: mData?.title || targetToken,
-          root: matchedRoot || mData?.root || null,
-          sourceTabOverride: destinationTab,
-        });
-        // Preserve meaning/mnemonic from saved morphemeData if live lookup was partial
-        setActiveMorphemeView(
-          rebuilt.matchedWords.length > 0 || matchedRoot
-            ? rebuilt
-            : (mData ? { ...mData, sourceTab: destinationTab } : rebuilt)
-        );
-        lastRestoredNonceRef.current = trajectoryRestoreTarget.nonce;
-      } else if (mData) {
-        setActiveMorphemeView({ ...mData, sourceTab: destinationTab });
-        lastRestoredNonceRef.current = trajectoryRestoreTarget.nonce;
-      }
-      return;
-    }
-
-    if (trajectoryRestoreTarget.wordName) {
-      setActiveMorphemeView(null);
-      setSubTab(targetTab);
-      if (targetTab === 'study') {
-        if (words.length === 0) return;
-        const targetLower = trajectoryRestoreTarget.wordName.toLowerCase();
-        const foundWord = words.find(w => w.word?.toLowerCase() === targetLower);
-        if (foundWord) {
-          activateWordFocus(foundWord);
-        }
-        lastRestoredNonceRef.current = trajectoryRestoreTarget.nonce;
-      } else {
-        lastRestoredNonceRef.current = trajectoryRestoreTarget.nonce;
-      }
-      return;
-    }
-
-    if (trajectoryRestoreTarget.subsetPracticeInfo) {
-      const savedInfo = trajectoryRestoreTarget.subsetPracticeInfo;
-      setActiveMorphemeView(null);
-      setSubTab(targetTab);
-      if (savedInfo.mode === 'word_focus') {
-        if (words.length === 0) return;
-        const focusWordName =
-          savedInfo.wordName || savedInfo.title?.replace(/^Word Focus:\s*/i, '').trim();
-        const foundWord = focusWordName
-          ? words.find(w => w.word?.toLowerCase() === focusWordName.toLowerCase())
-          : null;
-        if (foundWord) {
-          activateWordFocus(foundWord);
-        }
-        lastRestoredNonceRef.current = trajectoryRestoreTarget.nonce;
-        return;
-      }
-
-      if (Array.isArray(savedInfo.deckWordIds) && savedInfo.deckWordIds.length > 0) {
-        if (words.length === 0) return;
-        const wordMap = new Map(words.map(w => [w.id, w]));
-        const restoredDeck = savedInfo.deckWordIds.map(id => wordMap.get(id)).filter(Boolean);
-        if (restoredDeck.length > 0) {
-          subsetPracticeInfoRef.current = savedInfo;
-          setSubsetPracticeInfo(savedInfo);
-          setSessionDeck(restoredDeck);
-          setCurrentIndex(0);
-          setIsFlipped(false);
-          setCardStartTime(Date.now());
-          setRoundStats({ correct: 0, total: 0 });
-          setIsSessionComplete(false);
-        }
-      } else {
-        subsetPracticeInfoRef.current = savedInfo;
-        setSubsetPracticeInfo(savedInfo);
-      }
-      lastRestoredNonceRef.current = trajectoryRestoreTarget.nonce;
-      return;
-    }
-
-    // Plain top-level tab restoration (study / explorer / progress / graph)
-    setActiveMorphemeView(null);
-    setSubTab(targetTab);
-    if (targetTab === 'study') {
-      subsetPracticeInfoRef.current = null;
-      setSubsetPracticeInfo(null);
-    }
-    if (targetTab === 'explorer' && trajectoryRestoreTarget.rootId) {
-      setExplorerMorphemeType('ROOT');
-      setHighlightedExplorerRootId(Number(trajectoryRestoreTarget.rootId));
-    }
-    lastRestoredNonceRef.current = trajectoryRestoreTarget.nonce;
-  }, [trajectoryRestoreTarget, roots, words, buildMorphemeViewData, activateWordFocus]);
-
-  // Smoothly scroll highlighted root card into view when returning to Root Explorer
-  useEffect(() => {
-    if (subTab === 'explorer' && !activeMorphemeView && highlightedExplorerRootId) {
-      const targetEl = explorerRootRefs.current[highlightedExplorerRootId];
-      if (targetEl && typeof targetEl.scrollIntoView === 'function') {
-        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    }
-  }, [subTab, activeMorphemeView, highlightedExplorerRootId]);
+  }, [handleSubTabChange, activateWordFocus]);
 
   // Safe Tab Navigation handling confirmation if active session in progress
   const handleAttemptTabChange = useCallback((targetTab) => {
@@ -1697,19 +1486,11 @@ export default function VocabView({
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                       {group.roots.map((root) => {
                         const rootWords = publishedWords.filter(w => wordHasRootId(w, root.id));
-                        const isHighlightedRoot = Number(highlightedExplorerRootId) === Number(root.id);
 
                         return (
                           <div
                             key={root.id}
-                            ref={(el) => {
-                              if (el) explorerRootRefs.current[root.id] = el;
-                            }}
-                            className={`bg-white rounded-2xl p-5 flex flex-col justify-between transition-all duration-200 ${
-                              isHighlightedRoot
-                                ? 'border-2 border-[#7BB33B] ring-2 ring-[#7BB33B]/30 shadow-soft-md'
-                                : 'border border-stone-200/90 shadow-soft-xs hover:shadow-soft-md'
-                            }`}
+                            className="bg-white rounded-2xl p-5 flex flex-col justify-between transition-all duration-200 border border-stone-200/90 shadow-soft-xs hover:shadow-soft-md"
                           >
                             <div>
                               {/* Card Header with Morpheme, Origin, and Pathway Badges */}
@@ -1888,7 +1669,6 @@ export default function VocabView({
             handleOpenCustomSession([Number(rootId)]);
           }}
           onOpenMorpheme={handleOpenMorpheme}
-          trajectoryRestoreTarget={trajectoryRestoreTarget}
         />
       )}
 
