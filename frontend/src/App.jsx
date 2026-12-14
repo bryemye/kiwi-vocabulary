@@ -44,7 +44,6 @@ export default function App() {
     if (hash.includes('alphabet-mouths') || path.includes('alphabet-mouths')) return 'alphabet-mouths';
     if (hash.includes('root-animations') || path.includes('root-animations')) return 'root-animations';
     if (hash.includes('poems') || path.includes('poems')) return 'poems';
-    if (hash.includes('graph') || path.includes('graph')) return 'graph';
     if (hash.includes('explorer') || path.includes('explorer')) return 'explorer';
     if (hash.includes('progress') || path.includes('progress')) return 'progress';
     return 'study';
@@ -57,7 +56,6 @@ export default function App() {
     if (tab === 'alphabet-mouths') return 'alphabet-mouths';
     if (tab === 'root-animations') return 'root-animations';
     if (tab === 'poems') return 'poems';
-    if (tab === 'graph') return 'graph';
     if (tab === 'explorer') return 'explorer';
     return 'vocab';
   });
@@ -263,8 +261,6 @@ export default function App() {
         setActiveApp('root-animations');
       } else if (tab === 'poems') {
         setActiveApp('poems');
-      } else if (tab === 'graph') {
-        setActiveApp('graph');
       } else if (tab === 'explorer') {
         setActiveApp('explorer');
       } else {
@@ -293,15 +289,12 @@ export default function App() {
       } else if (fullPath.includes('poems')) {
         setActiveApp('poems');
         setActiveTab('poems');
-      } else if (fullPath.includes('math') || fullPath.includes('reading')) {
+      } else if (fullPath.includes('math') || fullPath.includes('reading') || fullPath.includes('graph')) {
         if (window.history && window.history.replaceState) {
           window.history.replaceState({}, document.title, '#study');
         }
         setActiveApp('vocab');
         setActiveTab('study');
-      } else if (fullPath.includes('graph')) {
-        setActiveApp('graph');
-        setActiveTab('graph');
       } else if (fullPath.includes('explorer')) {
         setActiveApp('explorer');
         setActiveTab('explorer');
@@ -497,11 +490,6 @@ export default function App() {
       if (window.history && window.history.pushState) {
         window.history.pushState({}, document.title, '/poems');
       }
-    } else if (tab === 'graph') {
-      setActiveApp('graph');
-      if (window.history && window.history.replaceState) {
-        window.history.replaceState({}, document.title, '#graph');
-      }
     } else if (tab === 'explorer') {
       setActiveApp('explorer');
       if (window.history && window.history.replaceState) {
@@ -520,13 +508,9 @@ export default function App() {
       handleNavigateTab('poems');
       return;
     }
-    if (targetApp === 'math' || targetApp === 'reading') {
-      // Disabled module: redirect immediately to Kiwi Vocabulary study deck
+    if (targetApp === 'math' || targetApp === 'reading' || targetApp === 'graph') {
+      // Disabled / removed module: redirect immediately to Kiwi Vocabulary study deck
       handleNavigateTab('study');
-      return;
-    }
-    if (targetApp === 'graph') {
-      handleNavigateTab('graph');
       return;
     }
     if (targetApp === 'explorer') {

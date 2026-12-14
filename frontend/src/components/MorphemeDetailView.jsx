@@ -99,11 +99,9 @@ export default function MorphemeDetailView({
         >
           <ArrowLeft className="w-3.5 h-3.5 text-stone-700" />
           <span>
-            {morphemeData.sourceTab === 'graph'
-              ? 'Back to Root Graph'
-              : morphemeData.sourceTab === 'explorer'
-                ? 'Back to Root Explorer'
-                : 'Back to Flashcard Deck'}
+            {morphemeData.sourceTab === 'explorer'
+              ? 'Back to Root Explorer'
+              : 'Back to Flashcard Deck'}
           </span>
         </button>
 

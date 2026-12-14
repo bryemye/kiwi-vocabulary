@@ -19,7 +19,6 @@ import {
   Target,
   Zap,
   BookOpen,
-  Network,
   Sliders,
   AlertTriangle,
   ShieldCheck,
@@ -28,7 +27,6 @@ import {
 import confetti from 'canvas-confetti';
 import { logStudyAttempt, fetchVocabStats } from '../services/api';
 import MorphemeDetailView from './MorphemeDetailView';
-import VocabGraphView from '../views/VocabGraphView';
 import StudyDeck from './StudyDeck';
 import CustomPracticeModal from './CustomPracticeModal';
 import PracticeSetupView from './PracticeSetupView';
@@ -906,7 +904,7 @@ export default function VocabView({
   }
 
   return (
-    <div className={`mx-auto px-3 sm:px-4 ${subTab === 'graph' ? 'max-w-7xl py-3 sm:py-4 space-y-4' : 'max-w-6xl py-4 sm:py-6 space-y-4 sm:space-y-6'}`}>
+    <div className="mx-auto px-3 sm:px-4 max-w-6xl py-4 sm:py-6 space-y-4 sm:space-y-6">
 
       {/* CONFIRMATION MODAL FOR TAB SWITCH DURING ACTIVE STUDY */}
       {showTabConfirm && (
@@ -1637,29 +1635,6 @@ export default function VocabView({
             });
           }}
           onNavigateMode={() => handleAttemptTabChange('study')}
-        />
-      )}
-
-      {/* ---------------------------------------------------------------------- */}
-      {/* TAB 4: ROOT GRAPH (ETYMOLOGY KNOWLEDGE GRAPH) */}
-      {/* ---------------------------------------------------------------------- */}
-      {subTab === 'graph' && (
-        <VocabGraphView
-          initialRoots={isAdminMode ? roots : publishedRoots}
-          isAdminMode={isAdminMode}
-          onUpdateWordReview={onUpdateWordReview}
-          onUpdateWord={onUpdateWord}
-          onNavigateStudy={(word) => {
-            if (word) {
-              handleSelectSingleWord(word);
-            } else {
-              handleAttemptTabChange('study');
-            }
-          }}
-          onSelectRootPractice={(rootId) => {
-            handleOpenCustomSession([Number(rootId)]);
-          }}
-          onOpenMorpheme={handleOpenMorpheme}
         />
       )}
 

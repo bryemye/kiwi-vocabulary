@@ -1111,7 +1111,7 @@ export default function EditorialReviewModal({
                           title={
                             activeWord.is_published === false
                               ? 'Re-publish word so it appears for students'
-                              : 'Unpublish word to hide it from student study decks, explorer, and graph'
+                              : 'Unpublish word to hide it from student study decks and explorer'
                           }
                         >
                           {activeWord.is_published === false ? (
@@ -1860,8 +1860,8 @@ export default function EditorialReviewModal({
                           </div>
                           <p className="text-[10px] font-mono text-[#62685E] mt-0.5">
                             {activeWord.is_published === false
-                              ? 'Excluded from student study decks, explorer, and root graph until re-published.'
-                              : 'Visible in student study decks, explorer, and root graph. Unpublish to remove from circulation.'}
+                              ? 'Excluded from student study decks and explorer until re-published.'
+                              : 'Visible in student study decks and explorer. Unpublish to remove from circulation.'}
                           </p>
                         </div>
 
