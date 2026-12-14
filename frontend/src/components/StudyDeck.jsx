@@ -16,7 +16,9 @@ import {
   Edit3,
   Target,
   Eye,
-  EyeOff
+  EyeOff,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { getMatchingTargetMorphemes, getWordRoots } from '../services/studySessionService';
 import RootKineticStage from './RootKineticStage';
@@ -48,10 +50,10 @@ export default function StudyDeck({
   isGuestMode = false,
   dailyDateFormatted = '',
   onOpenAuth = null,
-  showRootHints = true,
+  showRootHints = false,
   onToggleRootHints = null,
 }) {
-  const [localShowRootHints, setLocalShowRootHints] = useState(true);
+  const [localShowRootHints, setLocalShowRootHints] = useState(false);
   const rootHintsVisible = onToggleRootHints ? showRootHints : localShowRootHints;
   const toggleRootHints = onToggleRootHints || (() => setLocalShowRootHints((prev) => !prev));
 
@@ -133,6 +135,12 @@ export default function StudyDeck({
     }
   }, [isFlipped]);
 
+  useEffect(() => {
+    if (!onToggleRootHints) {
+      setLocalShowRootHints(false);
+    }
+  }, [onToggleRootHints, currentIndex, currentWord?.id, isFlipped, isSessionComplete]);
+
   // Attach non-passive touchmove listener so horizontal swipes lock cleanly without browser scroll/edge hijack
   useEffect(() => {
     const el = cardSwipeRef.current;
@@ -140,6 +148,7 @@ export default function StudyDeck({
 
     const onTouchMoveNative = (e) => {
       if (!touchStartRef.current || e.touches.length !== 1) return;
+      if (rootHintsVisible && !isFlipped) return;
       const touch = e.touches[0];
       const dx = touch.clientX - touchStartRef.current.x;
       const dy = touch.clientY - touchStartRef.current.y;
@@ -168,7 +177,7 @@ export default function StudyDeck({
     return () => {
       el.removeEventListener('touchmove', onTouchMoveNative);
     };
-  }, [isSessionComplete, currentWord]);
+  }, [isSessionComplete, currentWord, rootHintsVisible, isFlipped]);
 
   // Touch Gesture Handlers (Swipe left = Needs Review, Swipe right = Mastered, Tap = Flip)
   const handleTouchStart = (e) => {
@@ -199,6 +208,16 @@ export default function StudyDeck({
     const startedOnInteractive = touchStartedOnInteractiveRef.current;
 
     resetGesture();
+
+    // When the morphology drawer is open on the front, a rightward swipe dismisses it instead of grading the card
+    if (rootHintsVisible && !isFlipped) {
+      if (dx >= 45 && Math.abs(dx) > Math.abs(dy)) {
+        ignoreNextClickRef.current = true;
+        setTimeout(() => { ignoreNextClickRef.current = false; }, 400);
+        toggleRootHints();
+      }
+      return;
+    }
 
     const SWIPE_DISTANCE = 60;
     const FLICK_DISTANCE = 35;
@@ -660,7 +679,7 @@ export default function StudyDeck({
                         e.stopPropagation();
                         toggleRootHints();
                       }}
-                      aria-pressed={rootHintsVisible}
+                      aria-expanded={rootHintsVisible}
                       className={`px-2.5 py-1.5 rounded-xl border text-xs font-sans font-bold flex items-center space-x-1.5 transition shadow-soft-xs min-h-[36px] ${
                         rootHintsVisible
                           ? 'bg-[#EDF5E5] hover:bg-[#DCEDD0] text-[#2F441E] border-[#7BB33B]/40'
@@ -668,8 +687,8 @@ export default function StudyDeck({
                       }`}
                       title={
                         rootHintsVisible
-                          ? 'Hide word root hints globally [H]'
-                          : 'Show word root hints globally [H]'
+                          ? 'Close morphology drawer [H]'
+                          : 'Peek at word morphology [H]'
                       }
                     >
                       {rootHintsVisible ? (
@@ -677,7 +696,7 @@ export default function StudyDeck({
                       ) : (
                         <EyeOff className="w-3.5 h-3.5 text-stone-500" />
                       )}
-                      <span>{rootHintsVisible ? 'Roots ON' : 'Roots OFF'}</span>
+                      <span>{rootHintsVisible ? 'Morph ON' : 'Peek Roots'}</span>
                       <span className="hidden sm:inline font-mono text-[10px] opacity-60">[H]</span>
                     </button>
                     <button
@@ -695,12 +714,8 @@ export default function StudyDeck({
                 </div>
 
                 {/* Target Word */}
-                <div className="my-3 sm:my-5 text-center px-2 flex-1 flex flex-col justify-center">
-                  <div
-                    className={`word-hint-focus ${
-                      rootHintsVisible ? 'scale-100 translate-y-0' : 'scale-[1.06] translate-y-0.5'
-                    }`}
-                  >
+                <div className="my-3 sm:my-5 text-center px-9 sm:px-8 flex-1 flex flex-col justify-center">
+                  <div>
                     <h1 className="text-4xl sm:text-5xl font-extrabold text-stone-900 tracking-tight font-sans break-words hyphens-auto">
                       {currentWord.word}
                     </h1>
@@ -712,94 +727,150 @@ export default function StudyDeck({
                   </div>
                 </div>
 
-                {/* Morpheme Decomposition Tags (Equation Split / Spring Pop-Out) */}
+                {/* Right-Edge Bookmark Peek Tab (Visible when drawer is closed) */}
+                <button
+                  type="button"
+                  tabIndex={rootHintsVisible || isFlipped ? -1 : 0}
+                  aria-expanded={rootHintsVisible}
+                  aria-label="Peek at word morphology"
+                  data-open={rootHintsVisible ? 'true' : 'false'}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleRootHints();
+                  }}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  className="morpheme-peek-tab absolute right-0 top-1/2 z-20 flex flex-col items-center gap-1.5 rounded-l-2xl border border-r-0 border-stone-200/90 bg-stone-50/95 hover:bg-[#EDF5E5] hover:border-[#7BB33B]/50 text-stone-600 hover:text-[#2F441E] py-3 pl-2.5 pr-2 shadow-soft-sm cursor-pointer group"
+                  title="Peek at morphology drawer [H]"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5 text-[#7BB33B] transition-transform duration-200 group-hover:-translate-x-0.5" />
+                  <Layers className="w-3.5 h-3.5 text-[#7BB33B]" />
+                  <span className="text-[9px] font-mono font-bold uppercase tracking-widest [writing-mode:vertical-rl] rotate-180">
+                    Roots
+                  </span>
+                </button>
+
+                {/* Right-Side Slide-Over Morphology Drawer (Idea A) */}
                 {(() => {
                   const hasPrefix = Boolean(currentWord.prefix || currentWord.prefix_root_details);
                   const hasSuffix = Boolean(currentWord.suffix || currentWord.suffix_root_details);
+                  const hasMnemonic = Boolean(currentWord.mnemonic || primaryCardRoot?.mnemonic);
+                  const hasMorphologyContent = hasPrefix || cardRoots.length > 0 || hasSuffix || hasMnemonic;
                   let eqStep = 0;
                   const nextDelay = () => {
-                    const ms = 40 + eqStep * 48;
+                    const ms = 55 + eqStep * 45;
                     eqStep += 1;
                     return rootHintsVisible ? `${ms}ms` : '0ms';
                   };
 
                   return (
                     <div
-                      className="morpheme-drawer shrink-0"
-                      data-open={rootHintsVisible ? 'true' : 'false'}
+                      className={`absolute inset-0 z-30 ${
+                        rootHintsVisible && !isFlipped ? 'pointer-events-auto' : 'pointer-events-none'
+                      }`}
                       aria-hidden={!rootHintsVisible}
                     >
-                      <div className="min-h-0 overflow-hidden">
-                        <div className="bg-stone-50/80 border border-stone-200/80 rounded-2xl p-3.5 sm:p-4 shadow-soft-xs">
-                          <div
-                            style={{ transitionDelay: rootHintsVisible ? '20ms' : '0ms' }}
-                            data-visible={rootHintsVisible ? 'true' : 'false'}
-                            className="morpheme-chip-spring text-[11px] font-sans font-bold text-stone-500 uppercase tracking-wider mb-2.5 flex items-center justify-between"
-                          >
-                            <span className="flex items-center space-x-1.5 text-stone-700">
-                              <Layers className="w-3.5 h-3.5 text-[#7BB33B]" />
-                              <span>Morpheme Decomposition</span>
-                            </span>
-                            <span className="text-stone-400 text-[10px] font-mono lowercase hidden sm:inline">[h] hide · [space] flip</span>
+                      {/* Frosted left sliver backdrop */}
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        aria-label="Close morphology drawer"
+                        data-open={rootHintsVisible ? 'true' : 'false'}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleRootHints();
+                        }}
+                        className="morpheme-drawer-backdrop absolute inset-0 w-full h-full bg-stone-900/15 backdrop-blur-[2px] cursor-default"
+                      />
+
+                      {/* Sliding Sheet */}
+                      <div
+                        data-open={rootHintsVisible ? 'true' : 'false'}
+                        onClick={(e) => e.stopPropagation()}
+                        className="morpheme-drawer absolute inset-y-0 right-0 w-[86%] sm:w-[74%] max-w-[440px] bg-[#FAFBF8] border-l border-stone-200/90 shadow-[-14px_0_34px_-10px_rgba(17,20,16,0.16)] flex flex-col justify-between p-5 sm:p-6 cursor-default"
+                      >
+                        {/* Drawer Header */}
+                        <div className="flex items-start justify-between gap-3 border-b border-stone-200/80 pb-3 shrink-0">
+                          <div className="min-w-0">
+                            <div className="flex items-center space-x-1.5 text-[11px] font-sans font-bold uppercase tracking-wider text-stone-600">
+                              <Layers className="w-3.5 h-3.5 text-[#7BB33B] shrink-0" />
+                              <span>Morpheme Peek</span>
+                            </div>
+                            <div className="mt-1 flex items-baseline gap-2 flex-wrap">
+                              <span className="text-base sm:text-lg font-extrabold text-stone-900 font-sans tracking-tight break-words">
+                                {currentWord.word}
+                              </span>
+                              {currentWord.pronunciation && (
+                                <span className="text-[11px] font-mono text-stone-400">
+                                  {currentWord.pronunciation}
+                                </span>
+                              )}
+                            </div>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-                            {hasPrefix && (
-                              <button
-                                type="button"
-                                tabIndex={rootHintsVisible ? 0 : -1}
-                                style={{ transitionDelay: nextDelay() }}
-                                data-visible={rootHintsVisible ? 'true' : 'false'}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (currentWord.prefix_root_details) {
-                                    onOpenMorpheme({
-                                      type: 'root',
-                                      root: currentWord.prefix_root_details,
-                                      word: currentWord,
-                                    });
-                                  } else {
-                                    onOpenMorpheme({
-                                      type: 'prefix',
-                                      raw: currentWord.prefix,
-                                      word: currentWord,
-                                    });
-                                  }
-                                }}
-                                className="morpheme-chip-spring px-3 py-1.5 bg-[#EDF5E5] hover:bg-[#DCEDD0] text-[#2F441E] border border-[#7BB33B]/40 rounded-xl shadow-soft-xs hover:shadow-soft-sm cursor-pointer text-left group"
-                                title={
-                                  currentWord.prefix_root_details
-                                    ? `Linked Root [${currentWord.prefix_root_details.morpheme?.toUpperCase()}] — Click to explore`
-                                    : 'Click to explore this Prefix Morpheme & practice subset'
-                                }
-                              >
-                                <div className="flex items-center justify-between space-x-1">
-                                  <span className="text-[9px] block uppercase font-mono font-bold text-[#2F441E]/70">
-                                    {currentWord.prefix_root_details
-                                      ? `Prefix · Root [${currentWord.prefix_root_details.morpheme?.toUpperCase()}]`
-                                      : 'Prefix'}
-                                  </span>
-                                  <span className="text-[9px] font-mono font-bold opacity-60 group-hover:opacity-100">↗</span>
-                                </div>
-                                <span className="font-mono font-extrabold text-xs">
-                                  {currentWord.prefix || `${currentWord.prefix_root_details?.morpheme}-`}
-                                </span>
-                              </button>
-                            )}
+                          <button
+                            type="button"
+                            tabIndex={rootHintsVisible && !isFlipped ? 0 : -1}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleRootHints();
+                            }}
+                            className="px-2.5 py-1.5 bg-white hover:bg-stone-100 text-stone-600 border border-stone-200 rounded-xl text-xs font-sans font-semibold flex items-center space-x-1 transition shadow-soft-xs shrink-0"
+                            title="Close morphology drawer [H or Esc]"
+                          >
+                            <span>Hide</span>
+                            <ChevronRight className="w-3.5 h-3.5 text-stone-500" />
+                          </button>
+                        </div>
 
-                            {hasPrefix && cardRoots.length > 0 && (
-                              <span
-                                style={{ transitionDelay: nextDelay() }}
-                                data-visible={rootHintsVisible ? 'true' : 'false'}
-                                className="morpheme-chip-spring text-stone-400 font-bold font-mono text-base"
-                              >
-                                +
-                              </span>
-                            )}
+                        {/* Drawer Body */}
+                        <div className="flex-1 overflow-y-auto py-4 pr-0.5 space-y-3">
+                          {hasMorphologyContent ? (
+                            <>
+                              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                                {hasPrefix && (
+                                  <button
+                                    type="button"
+                                    tabIndex={rootHintsVisible && !isFlipped ? 0 : -1}
+                                    style={{ transitionDelay: nextDelay() }}
+                                    data-visible={rootHintsVisible ? 'true' : 'false'}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (currentWord.prefix_root_details) {
+                                        onOpenMorpheme({
+                                          type: 'root',
+                                          root: currentWord.prefix_root_details,
+                                          word: currentWord,
+                                        });
+                                      } else {
+                                        onOpenMorpheme({
+                                          type: 'prefix',
+                                          raw: currentWord.prefix,
+                                          word: currentWord,
+                                        });
+                                      }
+                                    }}
+                                    className="morpheme-chip-spring px-3 py-1.5 bg-[#EDF5E5] hover:bg-[#DCEDD0] text-[#2F441E] border border-[#7BB33B]/40 rounded-xl shadow-soft-xs hover:shadow-soft-sm cursor-pointer text-left group"
+                                    title={
+                                      currentWord.prefix_root_details
+                                        ? `Linked Root [${currentWord.prefix_root_details.morpheme?.toUpperCase()}] — Click to explore`
+                                        : 'Click to explore this Prefix Morpheme & practice subset'
+                                    }
+                                  >
+                                    <div className="flex items-center justify-between space-x-1">
+                                      <span className="text-[9px] block uppercase font-mono font-bold text-[#2F441E]/70">
+                                        {currentWord.prefix_root_details
+                                          ? `Prefix · Root [${currentWord.prefix_root_details.morpheme?.toUpperCase()}]`
+                                          : 'Prefix'}
+                                      </span>
+                                      <span className="text-[9px] font-mono font-bold opacity-60 group-hover:opacity-100">↗</span>
+                                    </div>
+                                    <span className="font-mono font-extrabold text-xs">
+                                      {currentWord.prefix || `${currentWord.prefix_root_details?.morpheme}-`}
+                                    </span>
+                                  </button>
+                                )}
 
-                            {cardRoots.map((rootObj, rIdx) => (
-                              <React.Fragment key={rootObj.id || `${rootObj.morpheme}-${rIdx}`}>
-                                {rIdx > 0 && (
+                                {hasPrefix && cardRoots.length > 0 && (
                                   <span
                                     style={{ transitionDelay: nextDelay() }}
                                     data-visible={rootHintsVisible ? 'true' : 'false'}
@@ -808,143 +879,144 @@ export default function StudyDeck({
                                     +
                                   </span>
                                 )}
-                                <button
-                                  type="button"
-                                  tabIndex={rootHintsVisible ? 0 : -1}
-                                  style={{ transitionDelay: nextDelay() }}
-                                  data-visible={rootHintsVisible ? 'true' : 'false'}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onOpenMorpheme({
-                                      type: 'root',
-                                      root: rootObj,
-                                      word: currentWord,
-                                    });
-                                  }}
-                                  className="morpheme-chip-spring px-3 py-1.5 bg-[#EFE8DF]/80 hover:bg-[#EFE8DF] text-[#42281D] border border-[#C29B78]/40 rounded-xl shadow-soft-xs hover:shadow-soft-sm cursor-pointer text-left group"
-                                  title="Click to explore this Root Morpheme & practice subset"
-                                >
-                                  <div className="flex items-center justify-between space-x-1.5">
-                                    <span className="text-[9px] block uppercase font-mono font-bold text-[#42281D]/70">
-                                      Root ({rootObj.language || 'Latin'})
-                                    </span>
-                                    <div className="flex items-center space-x-1">
-                                      {rootObj.thematic_cluster && (
-                                        <span className="text-[8px] font-mono font-bold px-1.5 py-0.2 bg-white/90 border border-stone-200 rounded">
-                                          🧠 {rootObj.thematic_cluster}
+
+                                {cardRoots.map((rootObj, rIdx) => (
+                                  <React.Fragment key={rootObj.id || `${rootObj.morpheme}-${rIdx}`}>
+                                    {rIdx > 0 && (
+                                      <span
+                                        style={{ transitionDelay: nextDelay() }}
+                                        data-visible={rootHintsVisible ? 'true' : 'false'}
+                                        className="morpheme-chip-spring text-stone-400 font-bold font-mono text-base"
+                                      >
+                                        +
+                                      </span>
+                                    )}
+                                    <button
+                                      type="button"
+                                      tabIndex={rootHintsVisible && !isFlipped ? 0 : -1}
+                                      style={{ transitionDelay: nextDelay() }}
+                                      data-visible={rootHintsVisible ? 'true' : 'false'}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onOpenMorpheme({
+                                          type: 'root',
+                                          root: rootObj,
+                                          word: currentWord,
+                                        });
+                                      }}
+                                      className="morpheme-chip-spring px-3 py-1.5 bg-[#EFE8DF]/80 hover:bg-[#EFE8DF] text-[#42281D] border border-[#C29B78]/40 rounded-xl shadow-soft-xs hover:shadow-soft-sm cursor-pointer text-left group"
+                                      title="Click to explore this Root Morpheme & practice subset"
+                                    >
+                                      <div className="flex items-center justify-between space-x-1.5">
+                                        <span className="text-[9px] block uppercase font-mono font-bold text-[#42281D]/70">
+                                          Root ({rootObj.language || 'Latin'})
                                         </span>
-                                      )}
-                                      {rootObj.sat_tier && (
-                                        <span className="text-[8px] font-mono font-bold px-1.5 py-0.2 bg-amber-50 text-amber-800 border border-amber-200 rounded">
-                                          ⚡ {rootObj.sat_tier}
-                                        </span>
-                                      )}
+                                        <div className="flex items-center space-x-1">
+                                          {rootObj.thematic_cluster && (
+                                            <span className="text-[8px] font-mono font-bold px-1.5 py-0.2 bg-white/90 border border-stone-200 rounded">
+                                              🧠 {rootObj.thematic_cluster}
+                                            </span>
+                                          )}
+                                          {rootObj.sat_tier && (
+                                            <span className="text-[8px] font-mono font-bold px-1.5 py-0.2 bg-amber-50 text-amber-800 border border-amber-200 rounded">
+                                              ⚡ {rootObj.sat_tier}
+                                            </span>
+                                          )}
+                                          <span className="text-[9px] font-mono font-bold opacity-60 group-hover:opacity-100">↗</span>
+                                        </div>
+                                      </div>
+                                      <span className="font-mono font-bold text-xs text-[#42281D]">
+                                        [{rootObj.morpheme?.toUpperCase()}]
+                                      </span>
+                                      <span className="text-[#42281D] text-xs ml-1.5 font-sans font-medium">
+                                        = "{rootObj.core_meaning}"
+                                      </span>
+                                    </button>
+                                  </React.Fragment>
+                                ))}
+
+                                {hasSuffix && (hasPrefix || cardRoots.length > 0) && (
+                                  <span
+                                    style={{ transitionDelay: nextDelay() }}
+                                    data-visible={rootHintsVisible ? 'true' : 'false'}
+                                    className="morpheme-chip-spring text-stone-400 font-bold font-mono text-base"
+                                  >
+                                    +
+                                  </span>
+                                )}
+
+                                {hasSuffix && (
+                                  <button
+                                    type="button"
+                                    tabIndex={rootHintsVisible && !isFlipped ? 0 : -1}
+                                    style={{ transitionDelay: nextDelay() }}
+                                    data-visible={rootHintsVisible ? 'true' : 'false'}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (currentWord.suffix_root_details) {
+                                        onOpenMorpheme({
+                                          type: 'root',
+                                          root: currentWord.suffix_root_details,
+                                          word: currentWord,
+                                        });
+                                      } else {
+                                        onOpenMorpheme({
+                                          type: 'suffix',
+                                          raw: currentWord.suffix,
+                                          word: currentWord,
+                                        });
+                                      }
+                                    }}
+                                    className="morpheme-chip-spring px-3 py-1.5 bg-white hover:bg-stone-50 text-stone-800 border border-stone-200 rounded-xl shadow-soft-xs hover:shadow-soft-sm cursor-pointer text-left group"
+                                    title={
+                                      currentWord.suffix_root_details
+                                        ? `Linked Root [${currentWord.suffix_root_details.morpheme?.toUpperCase()}] — Click to explore`
+                                        : 'Click to explore this Suffix Morpheme & practice subset'
+                                    }
+                                  >
+                                    <div className="flex items-center justify-between space-x-1">
+                                      <span className="text-[9px] block uppercase font-mono font-bold text-stone-500">
+                                        {currentWord.suffix_root_details
+                                          ? `Suffix · Root [${currentWord.suffix_root_details.morpheme?.toUpperCase()}]`
+                                          : 'Suffix'}
+                                      </span>
                                       <span className="text-[9px] font-mono font-bold opacity-60 group-hover:opacity-100">↗</span>
                                     </div>
-                                  </div>
-                                  <span className="font-mono font-bold text-xs text-[#42281D]">
-                                    [{rootObj.morpheme?.toUpperCase()}]
-                                  </span>
-                                  <span className="text-[#42281D] text-xs ml-1.5 font-sans font-medium">
-                                    = "{rootObj.core_meaning}"
-                                  </span>
-                                </button>
-                              </React.Fragment>
-                            ))}
+                                    <span className="font-mono font-extrabold text-xs">
+                                      {currentWord.suffix || `-${currentWord.suffix_root_details?.morpheme}`}
+                                    </span>
+                                  </button>
+                                )}
+                              </div>
 
-                            {hasSuffix && (hasPrefix || cardRoots.length > 0) && (
-                              <span
-                                style={{ transitionDelay: nextDelay() }}
-                                data-visible={rootHintsVisible ? 'true' : 'false'}
-                                className="morpheme-chip-spring text-stone-400 font-bold font-mono text-base"
-                              >
-                                +
-                              </span>
-                            )}
-
-                            {hasSuffix && (
-                              <button
-                                type="button"
-                                tabIndex={rootHintsVisible ? 0 : -1}
-                                style={{ transitionDelay: nextDelay() }}
-                                data-visible={rootHintsVisible ? 'true' : 'false'}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (currentWord.suffix_root_details) {
-                                    onOpenMorpheme({
-                                      type: 'root',
-                                      root: currentWord.suffix_root_details,
-                                      word: currentWord,
-                                    });
-                                  } else {
-                                    onOpenMorpheme({
-                                      type: 'suffix',
-                                      raw: currentWord.suffix,
-                                      word: currentWord,
-                                    });
-                                  }
-                                }}
-                                className="morpheme-chip-spring px-3 py-1.5 bg-white hover:bg-stone-50 text-stone-800 border border-stone-200 rounded-xl shadow-soft-xs hover:shadow-soft-sm cursor-pointer text-left group"
-                                title={
-                                  currentWord.suffix_root_details
-                                    ? `Linked Root [${currentWord.suffix_root_details.morpheme?.toUpperCase()}] — Click to explore`
-                                    : 'Click to explore this Suffix Morpheme & practice subset'
-                                }
-                              >
-                                <div className="flex items-center justify-between space-x-1">
-                                  <span className="text-[9px] block uppercase font-mono font-bold text-stone-500">
-                                    {currentWord.suffix_root_details
-                                      ? `Suffix · Root [${currentWord.suffix_root_details.morpheme?.toUpperCase()}]`
-                                      : 'Suffix'}
-                                  </span>
-                                  <span className="text-[9px] font-mono font-bold opacity-60 group-hover:opacity-100">↗</span>
+                              {hasMnemonic && (
+                                <div
+                                  style={{ transitionDelay: nextDelay() }}
+                                  data-visible={rootHintsVisible ? 'true' : 'false'}
+                                  className="morpheme-chip-spring pt-3 border-t border-stone-200/70 flex items-start space-x-2 text-xs font-sans text-stone-700"
+                                >
+                                  <span className="font-bold uppercase text-[10px] text-[#2F441E] bg-[#EDF5E5] px-1.5 py-0.5 rounded border border-[#7BB33B]/30 shrink-0 font-mono">Key:</span>
+                                  <span className="italic font-serif leading-relaxed">"{currentWord.mnemonic || primaryCardRoot.mnemonic}"</span>
                                 </div>
-                                <span className="font-mono font-extrabold text-xs">
-                                  {currentWord.suffix || `-${currentWord.suffix_root_details?.morpheme}`}
-                                </span>
-                              </button>
-                            )}
-                          </div>
-
-                          {(currentWord.mnemonic || primaryCardRoot?.mnemonic) && (
-                            <div
-                              style={{ transitionDelay: nextDelay() }}
-                              data-visible={rootHintsVisible ? 'true' : 'false'}
-                              className="morpheme-chip-spring mt-2.5 pt-2 border-t border-stone-200/60 flex items-start space-x-2 text-xs font-sans text-stone-700"
-                            >
-                              <span className="font-bold uppercase text-[10px] text-[#2F441E] bg-[#EDF5E5] px-1.5 py-0.5 rounded border border-[#7BB33B]/30 shrink-0 font-mono">Key:</span>
-                              <span className="italic font-serif">"{currentWord.mnemonic || primaryCardRoot.mnemonic}"</span>
-                            </div>
+                              )}
+                            </>
+                          ) : (
+                            <p className="text-xs font-sans text-stone-500 italic py-4">
+                              No morpheme breakdown recorded for this word yet.
+                            </p>
                           )}
+                        </div>
+
+                        {/* Drawer Footer */}
+                        <div className="pt-2.5 border-t border-stone-200/70 flex items-center justify-between text-[10px] font-mono text-stone-400 shrink-0">
+                          <span>Tap a chip to explore</span>
+                          <span className="hidden sm:inline">[H] / [Esc] or tap outside</span>
+                          <span className="sm:hidden">Swipe → to close</span>
                         </div>
                       </div>
                     </div>
                   );
                 })()}
-
-                {/* Blind Recall Pill (Appears gently when Root Hints are OFF) */}
-                <div
-                  className="morpheme-drawer shrink-0"
-                  data-open={!rootHintsVisible ? 'true' : 'false'}
-                  aria-hidden={rootHintsVisible}
-                >
-                  <div className="min-h-0 overflow-hidden flex justify-center">
-                    <button
-                      type="button"
-                      tabIndex={!rootHintsVisible ? 0 : -1}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleRootHints();
-                      }}
-                      className="mt-1 px-4 py-2 bg-stone-50 hover:bg-[#EDF5E5] text-stone-600 hover:text-[#2F441E] border border-stone-200/90 hover:border-[#7BB33B]/40 rounded-2xl shadow-soft-xs transition-all flex items-center space-x-2 text-xs font-sans font-semibold group"
-                      title="Reveal word root hints globally [H]"
-                    >
-                      <Layers className="w-3.5 h-3.5 text-[#7BB33B] transition-transform duration-300 group-hover:scale-110" />
-                      <span>Reveal Root Equation</span>
-                      <span className="hidden sm:inline font-mono text-[10px] text-stone-400 group-hover:text-[#2F441E]/70">[H]</span>
-                    </button>
-                  </div>
-                </div>
 
                 <div className="mt-2.5 sm:mt-3 flex items-center justify-center space-x-1.5 text-xs font-sans font-medium text-stone-400 shrink-0">
                   <RotateCw className="w-3.5 h-3.5 text-[#7BB33B]" />

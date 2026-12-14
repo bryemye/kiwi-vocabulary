@@ -128,28 +128,63 @@
   padding-right: env(safe-area-inset-right, 0px);
 }
 
-/* Word Root Hints: Equation Split / Spring Pop-Out Transition */
-.morpheme-drawer {
-  display: grid;
-  transition:
-    grid-template-rows 400ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 260ms ease;
+/* Word Root Hints: Right-Side Slide-Over Drawer & Spring Pop-In */
+.morpheme-drawer-backdrop {
+  transition: opacity 280ms ease;
 }
 
-.morpheme-drawer[data-open="true"] {
-  grid-template-rows: 1fr;
+.morpheme-drawer-backdrop[data-open="true"] {
   opacity: 1;
 }
 
+.morpheme-drawer-backdrop[data-open="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.morpheme-drawer {
+  transition:
+    transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 320ms ease;
+  will-change: transform;
+}
+
+.morpheme-drawer[data-open="true"] {
+  transform: translateX(0);
+}
+
 .morpheme-drawer[data-open="false"] {
-  grid-template-rows: 0fr;
+  transform: translateX(100%);
+  pointer-events: none;
+}
+
+.morpheme-peek-tab {
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease,
+    background-color 200ms ease,
+    border-color 200ms ease;
+  will-change: transform, opacity;
+}
+
+.morpheme-peek-tab[data-open="false"] {
+  transform: translate(0, -50%);
+  opacity: 1;
+}
+
+.morpheme-peek-tab[data-open="false"]:hover {
+  transform: translate(-3px, -50%);
+}
+
+.morpheme-peek-tab[data-open="true"] {
+  transform: translate(100%, -50%);
   opacity: 0;
   pointer-events: none;
 }
 
 .morpheme-chip-spring {
   transition:
-    transform 440ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1),
     opacity 240ms ease,
     box-shadow 200ms ease,
     background-color 200ms ease;
@@ -158,23 +193,19 @@
 
 .morpheme-chip-spring[data-visible="true"] {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: translateX(0) scale(1);
 }
 
 .morpheme-chip-spring[data-visible="false"] {
   opacity: 0;
-  transform: translateY(-10px) scale(0.84);
-}
-
-.word-hint-focus {
-  transition: transform 460ms cubic-bezier(0.34, 1.56, 0.64, 1);
-  will-change: transform;
+  transform: translateX(16px) scale(0.94);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .morpheme-drawer-backdrop,
   .morpheme-drawer,
-  .morpheme-chip-spring,
-  .word-hint-focus {
+  .morpheme-peek-tab,
+  .morpheme-chip-spring {
     transition-duration: 0.01ms !important;
     transition-delay: 0ms !important;
   }
